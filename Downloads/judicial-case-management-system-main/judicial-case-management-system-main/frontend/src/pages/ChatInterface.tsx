@@ -46,7 +46,7 @@ interface ChatSession {
   caseData: CaseData;
 }
 
-type RightPanelView = 'summary' | 'lawyers' | 'documents';
+type RightPanelView = 'summary' | 'documents' | 'lawyers' | 'manage';
 
 interface ServiceType {
   id: string;
@@ -186,6 +186,50 @@ const ChatInterface: React.FC = () => {
       rate: 3500,
       initials: 'MA',
       nextAvailable: ['Tomorrow, 1:00 PM', 'Tomorrow, 4:00 PM']
+    },
+    {
+      id: '7',
+      name: 'James Mutua',
+      specialty: 'Criminal Law',
+      location: 'Nairobi',
+      rating: 4.9,
+      reviews: 156,
+      rate: 7000,
+      initials: 'JM',
+      nextAvailable: ['Today, 1:00 PM', 'Tomorrow, 9:00 AM']
+    },
+    {
+      id: '8',
+      name: 'Lucy Wambui',
+      specialty: 'Immigration Law',
+      location: 'Nairobi',
+      rating: 4.7,
+      reviews: 89,
+      rate: 5500,
+      initials: 'LW',
+      nextAvailable: ['Tomorrow, 11:00 AM', 'Tomorrow, 3:00 PM']
+    },
+    {
+      id: '9',
+      name: 'Robert Kipchoge',
+      specialty: 'Tax Law',
+      location: 'Nairobi',
+      rating: 4.8,
+      reviews: 102,
+      rate: 6500,
+      initials: 'RK',
+      nextAvailable: ['Today, 2:00 PM', 'Tomorrow, 10:00 AM']
+    },
+    {
+      id: '10',
+      name: 'Anne Njeri',
+      specialty: 'Intellectual Property',
+      location: 'Mombasa',
+      rating: 4.6,
+      reviews: 74,
+      rate: 5000,
+      initials: 'AN',
+      nextAvailable: ['Tomorrow, 2:00 PM', 'Tomorrow, 4:00 PM']
     }
   ];
 
@@ -1158,6 +1202,16 @@ Date: _______________            Date: _______________`;
               >
                 Lawyers
               </button>
+              <button
+                onClick={() => setRightPanelView('manage')}
+                className={`px-4 py-2 text-sm font-medium rounded-lg ${
+                  rightPanelView === 'manage'
+                    ? 'bg-primary-100 text-primary-700'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Manage
+              </button>
             </div>
           </div>
 
@@ -1253,6 +1307,10 @@ Date: _______________            Date: _______________`;
                         <option value="Employment Law">Employment Law</option>
                         <option value="Family Law">Family Law</option>
                         <option value="Corporate Law">Corporate Law</option>
+                        <option value="Criminal Law">Criminal Law</option>
+                        <option value="Immigration Law">Immigration Law</option>
+                        <option value="Tax Law">Tax Law</option>
+                        <option value="Intellectual Property">Intellectual Property</option>
                       </select>
                     </div>
                     <div>
@@ -1332,6 +1390,152 @@ Date: _______________            Date: _______________`;
                     <p className="text-xs mt-1">Try adjusting your search or filters</p>
                   </div>
                 )}
+              </div>
+            )}
+
+            {rightPanelView === 'manage' && (
+              <div className="space-y-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">Dashboard</h3>
+                
+                {/* Stats Grid */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-white border border-gray-200 rounded-lg p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-600">Total Chats</p>
+                        <p className="text-2xl font-bold text-gray-900">{chatSessions.length}</p>
+                      </div>
+                      <svg className="w-10 h-10 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-gray-200 rounded-lg p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-600">Documents</p>
+                        <p className="text-2xl font-bold text-gray-900">
+                          {chatSessions.reduce((sum, chat) => sum + chat.caseData.documents.length, 0)}
+                        </p>
+                      </div>
+                      <svg className="w-10 h-10 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-gray-200 rounded-lg p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-600">Messages</p>
+                        <p className="text-2xl font-bold text-gray-900">
+                          {chatSessions.reduce((sum, chat) => sum + chat.messages.length, 0)}
+                        </p>
+                      </div>
+                      <svg className="w-10 h-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-gray-200 rounded-lg p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-600">Active Chat</p>
+                        <p className="text-2xl font-bold text-gray-900">1</p>
+                      </div>
+                      <svg className="w-10 h-10 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Recent Activity */}
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Recent Chats</h3>
+                  <div className="space-y-2">
+                    {chatSessions.slice(0, 5).map((chat) => (
+                      <div
+                        key={chat.id}
+                        onClick={() => switchChat(chat.id)}
+                        className={`border rounded-lg p-3 cursor-pointer transition-colors ${
+                          chat.id === activeChatId
+                            ? 'border-primary-600 bg-primary-50'
+                            : 'border-gray-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1 min-w-0">
+                            <h4 className="text-sm font-medium text-gray-900 truncate">{chat.title}</h4>
+                            <p className="text-xs text-gray-600 truncate mt-1">{chat.lastMessage}</p>
+                            <div className="flex items-center space-x-3 mt-2 text-xs text-gray-500">
+                              <span className="flex items-center">
+                                <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                                </svg>
+                                {chat.messages.length} msgs
+                              </span>
+                              <span className="flex items-center">
+                                <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                {chat.caseData.documents.length} docs
+                              </span>
+                            </div>
+                          </div>
+                          {chat.id === activeChatId && (
+                            <span className="ml-2 px-2 py-1 bg-primary-600 text-white text-xs rounded-full">Active</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Quick Actions */}
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h3>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      onClick={createNewChat}
+                      className="flex items-center justify-center space-x-2 px-4 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm font-medium text-gray-700"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                      </svg>
+                      <span>New Chat</span>
+                    </button>
+                    <button
+                      onClick={() => setRightPanelView('documents')}
+                      className="flex items-center justify-center space-x-2 px-4 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm font-medium text-gray-700"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      <span>View Docs</span>
+                    </button>
+                    <button
+                      onClick={() => setRightPanelView('lawyers')}
+                      className="flex items-center justify-center space-x-2 px-4 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm font-medium text-gray-700"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                      </svg>
+                      <span>Find Lawyer</span>
+                    </button>
+                    <button
+                      onClick={logout}
+                      className="flex items-center justify-center space-x-2 px-4 py-3 border border-red-300 rounded-lg hover:bg-red-50 text-sm font-medium text-red-700"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                      </svg>
+                      <span>Logout</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 
