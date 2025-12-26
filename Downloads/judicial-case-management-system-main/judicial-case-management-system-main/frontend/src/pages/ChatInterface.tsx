@@ -110,11 +110,110 @@ const ChatInterface: React.FC = () => {
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [lawyerSearchQuery, setLawyerSearchQuery] = useState('');
+  const [lawyerSpecialtyFilter, setLawyerSpecialtyFilter] = useState('all');
+  const [lawyerLocationFilter, setLawyerLocationFilter] = useState('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const activeChat = chatSessions.find(chat => chat.id === activeChatId);
   const messages = activeChat?.messages || [];
+
+  // Sample lawyer data with specialties
+  const allLawyers = [
+    {
+      id: '1',
+      name: 'John Kamau',
+      specialty: 'Land Law',
+      location: 'Nairobi',
+      rating: 4.9,
+      reviews: 127,
+      rate: 5000,
+      initials: 'JK',
+      nextAvailable: ['Today, 2:00 PM', 'Today, 4:30 PM']
+    },
+    {
+      id: '2',
+      name: 'Sarah Wanjiku',
+      specialty: 'Land Law',
+      location: 'Nairobi',
+      rating: 4.8,
+      reviews: 95,
+      rate: 4500,
+      initials: 'SW',
+      nextAvailable: ['Tomorrow, 10:00 AM', 'Tomorrow, 2:00 PM']
+    },
+    {
+      id: '3',
+      name: 'David Omondi',
+      specialty: 'Employment Law',
+      location: 'Mombasa',
+      rating: 4.7,
+      reviews: 82,
+      rate: 4000,
+      initials: 'DO',
+      nextAvailable: ['Today, 3:00 PM', 'Tomorrow, 11:00 AM']
+    },
+    {
+      id: '4',
+      name: 'Grace Muthoni',
+      specialty: 'Family Law',
+      location: 'Nairobi',
+      rating: 4.9,
+      reviews: 143,
+      rate: 5500,
+      initials: 'GM',
+      nextAvailable: ['Tomorrow, 9:00 AM', 'Tomorrow, 3:00 PM']
+    },
+    {
+      id: '5',
+      name: 'Peter Njoroge',
+      specialty: 'Corporate Law',
+      location: 'Nairobi',
+      rating: 4.8,
+      reviews: 110,
+      rate: 6000,
+      initials: 'PN',
+      nextAvailable: ['Today, 4:00 PM', 'Tomorrow, 10:00 AM']
+    },
+    {
+      id: '6',
+      name: 'Mary Akinyi',
+      specialty: 'Land Law',
+      location: 'Kisumu',
+      rating: 4.6,
+      reviews: 67,
+      rate: 3500,
+      initials: 'MA',
+      nextAvailable: ['Tomorrow, 1:00 PM', 'Tomorrow, 4:00 PM']
+    }
+  ];
+
+  // Detect case type from conversation for AI-based filtering
+  const detectedCaseType = activeChat?.messages.some(m => 
+    m.content.toLowerCase().includes('land') || 
+    m.content.toLowerCase().includes('property') ||
+    m.content.toLowerCase().includes('title deed')
+  ) ? 'Land Law' : null;
+
+  // Filter lawyers based on search, specialty, location, and AI detection
+  const filteredLawyers = allLawyers.filter(lawyer => {
+    const matchesSearch = lawyer.name.toLowerCase().includes(lawyerSearchQuery.toLowerCase()) ||
+                         lawyer.specialty.toLowerCase().includes(lawyerSearchQuery.toLowerCase());
+    const matchesSpecialty = lawyerSpecialtyFilter === 'all' || lawyer.specialty === lawyerSpecialtyFilter;
+    const matchesLocation = lawyerLocationFilter === 'all' || lawyer.location === lawyerLocationFilter;
+    
+    return matchesSearch && matchesSpecialty && matchesLocation;
+  });
+
+  // If AI detected a case type, prioritize those lawyers but still show all filtered results
+  const sortedLawyers = detectedCaseType
+    ? [...filteredLawyers].sort((a, b) => {
+        if (a.specialty === detectedCaseType && b.specialty !== detectedCaseType) return -1;
+        if (a.specialty !== detectedCaseType && b.specialty === detectedCaseType) return 1;
+        return b.rating - a.rating;
+      })
+    : [...filteredLawyers].sort((a, b) => b.rating - a.rating);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -1114,55 +1213,125 @@ Date: _______________            Date: _______________`;
 
             {rightPanelView === 'lawyers' && (
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Available Lawyers</h3>
-                
-                {/* Lawyer Card Example */}
-                <div className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center space-x-3">
-                      <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
-                        <span className="text-primary-600 font-semibold">JK</span>
-                      </div>
-                      <div>
-                        <h4 className="font-semibold text-gray-900">John Kamau</h4>
-                        <p className="text-sm text-gray-600">Employment Law Specialist</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="flex items-center text-sm text-yellow-600">
-                        <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                        </svg>
-                        4.9 (127)
-                      </div>
-                      <p className="text-sm text-gray-600 mt-1">KES 5,000/hr</p>
+                <div className="mb-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-gray-900">Available Lawyers</h3>
+                    {detectedCaseType && (
+                      <span className="px-3 py-1 bg-blue-100 text-blue-700 text-xs rounded-full">
+                        🤖 AI Detected: {detectedCaseType}
+                      </span>
+                    )}
+                  </div>
+                  
+                  {/* Search Bar */}
+                  <div className="mb-4">
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder="Search by name or specialty..."
+                        value={lawyerSearchQuery}
+                        onChange={(e) => setLawyerSearchQuery(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      />
+                      <svg className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
                     </div>
                   </div>
-                  <div className="mt-4">
-                    <p className="text-sm text-gray-600 mb-3">Next Available:</p>
-                    <div className="flex flex-wrap gap-2">
-                      <span className="px-3 py-1 bg-green-100 text-green-700 text-xs rounded-full">Today, 2:00 PM</span>
-                      <span className="px-3 py-1 bg-green-100 text-green-700 text-xs rounded-full">Today, 4:30 PM</span>
+
+                  {/* Filters */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">Specialty</label>
+                      <select
+                        value={lawyerSpecialtyFilter}
+                        onChange={(e) => setLawyerSpecialtyFilter(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-sm"
+                      >
+                        <option value="all">All Specialties</option>
+                        <option value="Land Law">Land Law</option>
+                        <option value="Employment Law">Employment Law</option>
+                        <option value="Family Law">Family Law</option>
+                        <option value="Corporate Law">Corporate Law</option>
+                      </select>
                     </div>
-                  </div>
-                  <div className="mt-4 flex space-x-2">
-                    <button className="flex-1 px-4 py-2 border border-primary-600 text-primary-600 rounded-lg hover:bg-primary-50 text-sm font-medium">
-                      View Profile
-                    </button>
-                    <button 
-                      onClick={() => openBookingModal('1', 'John Kamau')}
-                      className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium"
-                    >
-                      Book Now
-                    </button>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">Location</label>
+                      <select
+                        value={lawyerLocationFilter}
+                        onChange={(e) => setLawyerLocationFilter(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-sm"
+                      >
+                        <option value="all">All Locations</option>
+                        <option value="Nairobi">Nairobi</option>
+                        <option value="Mombasa">Mombasa</option>
+                        <option value="Kisumu">Kisumu</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
-                {/* Add more lawyer cards as needed */}
-                <div className="text-center py-8 text-gray-500">
-                  <p className="text-sm">More lawyers available</p>
-                  <p className="text-xs mt-1">Continue chatting to get personalized recommendations</p>
-                </div>
+                {/* Results Count */}
+                {(lawyerSearchQuery || lawyerSpecialtyFilter !== 'all' || lawyerLocationFilter !== 'all') && (
+                  <p className="text-sm text-gray-600 mb-4">
+                    Found {sortedLawyers.length} lawyer{sortedLawyers.length !== 1 ? 's' : ''}
+                  </p>
+                )}
+                
+                {/* Lawyer Cards */}
+                {sortedLawyers.length > 0 ? (
+                  sortedLawyers.map((lawyer) => (
+                    <div key={lawyer.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
+                            <span className="text-primary-600 font-semibold">{lawyer.initials}</span>
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-gray-900">{lawyer.name}</h4>
+                            <p className="text-sm text-gray-600">{lawyer.specialty} • {lawyer.location}</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="flex items-center text-sm text-yellow-600">
+                            <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                            </svg>
+                            {lawyer.rating} ({lawyer.reviews})
+                          </div>
+                          <p className="text-sm text-gray-600 mt-1">KES {lawyer.rate.toLocaleString()}/hr</p>
+                        </div>
+                      </div>
+                      <div className="mt-4">
+                        <p className="text-sm text-gray-600 mb-3">Next Available:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {lawyer.nextAvailable.map((slot, idx) => (
+                            <span key={idx} className="px-3 py-1 bg-green-100 text-green-700 text-xs rounded-full">{slot}</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="mt-4 flex space-x-2">
+                        <button className="flex-1 px-4 py-2 border border-primary-600 text-primary-600 rounded-lg hover:bg-primary-50 text-sm font-medium">
+                          View Profile
+                        </button>
+                        <button 
+                          onClick={() => openBookingModal(lawyer.id, lawyer.name)}
+                          className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium"
+                        >
+                          Book Now
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-12 text-gray-500">
+                    <svg className="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <p className="text-sm font-medium">No lawyers found</p>
+                    <p className="text-xs mt-1">Try adjusting your search or filters</p>
+                  </div>
+                )}
               </div>
             )}
 
