@@ -268,18 +268,36 @@ const ChatInterface: React.FC = () => {
     },
     { 
       id: 'legal-opinion', 
-      name: 'Legal Opinion', 
-      description: 'Written legal opinion on your case', 
+      name: 'Legal Opinion (Written Only)', 
+      description: 'Written legal opinion on your case - no meeting', 
       icon: '⚖️',
       requiresMeeting: false,
       turnaroundDays: [2, 3, 5, 7, 10]
     },
     { 
+      id: 'legal-opinion-consultation', 
+      name: 'Legal Opinion + Consultation', 
+      description: 'Written legal opinion, then meeting to discuss and answer questions', 
+      icon: '⚖️',
+      requiresMeeting: true,
+      isHybrid: true,
+      turnaroundDays: [2, 3, 5, 7, 10]
+    },
+    { 
       id: 'contract-drafting', 
-      name: 'Contract Drafting', 
-      description: 'Draft or review legal contracts', 
+      name: 'Contract Drafting (Written Only)', 
+      description: 'Draft or review legal contracts - no meeting', 
       icon: '📝',
       requiresMeeting: false,
+      turnaroundDays: [3, 5, 7, 10, 14]
+    },
+    { 
+      id: 'contract-consultation', 
+      name: 'Contract Drafting + Consultation', 
+      description: 'Draft/review contract, then meeting to explain terms and answer questions', 
+      icon: '📝',
+      requiresMeeting: true,
+      isHybrid: true,
       turnaroundDays: [3, 5, 7, 10, 14]
     },
     { 
