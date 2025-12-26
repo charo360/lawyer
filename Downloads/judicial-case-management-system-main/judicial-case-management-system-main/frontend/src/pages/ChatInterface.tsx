@@ -9,12 +9,27 @@ interface Message {
   suggestions?: string[];
 }
 
+interface Document {
+  id: string;
+  name: string;
+  type: string;
+  uploadedAt: Date;
+}
+
+interface CaseData {
+  progress: number;
+  documents: Document[];
+  caseType?: string;
+  status: string;
+}
+
 interface ChatSession {
   id: string;
   title: string;
   lastMessage: string;
   timestamp: Date;
   messages: Message[];
+  caseData: CaseData;
 }
 
 type RightPanelView = 'case' | 'lawyers' | 'documents';
@@ -35,7 +50,12 @@ const ChatInterface: React.FC = () => {
           timestamp: new Date(),
           suggestions: ['Upload a document', 'Connect with a lawyer', 'Tell me about your case']
         }
-      ]
+      ],
+      caseData: {
+        progress: 0,
+        documents: [],
+        status: 'Building case'
+      }
     }
   ]);
   const [activeChatId, setActiveChatId] = useState<string>('1');
@@ -71,7 +91,12 @@ const ChatInterface: React.FC = () => {
           timestamp: new Date(),
           suggestions: ['Upload a document', 'Connect with a lawyer', 'Tell me about your case']
         }
-      ]
+      ],
+      caseData: {
+        progress: 0,
+        documents: [],
+        status: 'Building case'
+      }
     };
     setChatSessions(prev => [newChat, ...prev]);
     setActiveChatId(newChatId);
@@ -153,7 +178,33 @@ const ChatInterface: React.FC = () => {
       setRightPanelView('lawyers');
     } else if (suggestion.toLowerCase().includes('document')) {
       setRightPanelView('documents');
+      // Simulate document upload for demo
+      simulateDocumentUpload();
     }
+  };
+
+  const simulateDocumentUpload = () => {
+    if (!activeChat) return;
+    
+    const newDoc: Document = {
+      id: Date.now().toString(),
+      name: `Document-${activeChat.caseData.documents.length + 1}.pdf`,
+      type: 'PDF Document',
+      uploadedAt: new Date()
+    };
+
+    setChatSessions(prev => prev.map(chat => 
+      chat.id === activeChatId 
+        ? {
+            ...chat,
+            caseData: {
+              ...chat.caseData,
+              documents: [...chat.caseData.documents, newDoc],
+              progress: Math.min(chat.caseData.progress + 20, 100)
+            }
+          }
+        : chat
+    ));
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -356,41 +407,62 @@ const ChatInterface: React.FC = () => {
 
           {/* Panel Content */}
           <div className="flex-1 overflow-y-auto p-6">
-            {rightPanelView === 'case' && (
+            {rightPanelView === 'case' && activeChat && (
               <div className="space-y-6">
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Case Progress</h3>
                   <div className="bg-gray-100 rounded-lg p-4">
                     <div className="flex justify-between text-sm text-gray-600 mb-2">
-                      <span>Building your case</span>
-                      <span>0%</span>
+                      <span>{activeChat.caseData.status}</span>
+                      <span>{activeChat.caseData.progress}%</span>
                     </div>
                     <div className="w-full bg-gray-300 rounded-full h-2">
-                      <div className="bg-primary-600 h-2 rounded-full" style={{ width: '0%' }}></div>
+                      <div className="bg-primary-600 h-2 rounded-full" style={{ width: `${activeChat.caseData.progress}%` }}></div>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Documents</h3>
-                  <div className="text-center py-8 text-gray-500">
-                    <svg className="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <p>No documents yet</p>
-                    <p className="text-sm mt-2">Upload documents in the chat to get started</p>
-                  </div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Documents ({activeChat.caseData.documents.length})</h3>
+                  {activeChat.caseData.documents.length > 0 ? (
+                    <div className="space-y-2">
+                      {activeChat.caseData.documents.map((doc) => (
+                        <div key={doc.id} className="border border-gray-200 rounded-lg p-3 hover:bg-gray-50">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-3">
+                              <svg className="w-8 h-8 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                              </svg>
+                              <div>
+                                <p className="text-sm font-medium text-gray-900">{doc.name}</p>
+                                <p className="text-xs text-gray-500">{doc.type}</p>
+                              </div>
+                            </div>
+                            <button className="text-primary-600 hover:text-primary-700 text-sm">View</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-gray-500">
+                      <svg className="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      <p>No documents yet</p>
+                      <p className="text-sm mt-2">Upload documents in the chat to get started</p>
+                    </div>
+                  )}
                 </div>
 
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Next Steps</h3>
                   <ul className="space-y-2">
                     <li className="flex items-center text-sm text-gray-600">
-                      <span className="w-2 h-2 bg-gray-300 rounded-full mr-3"></span>
+                      <span className={`w-2 h-2 rounded-full mr-3 ${activeChat.messages.length > 1 ? 'bg-green-500' : 'bg-gray-300'}`}></span>
                       Tell the AI about your legal issue
                     </li>
                     <li className="flex items-center text-sm text-gray-600">
-                      <span className="w-2 h-2 bg-gray-300 rounded-full mr-3"></span>
+                      <span className={`w-2 h-2 rounded-full mr-3 ${activeChat.caseData.documents.length > 0 ? 'bg-green-500' : 'bg-gray-300'}`}></span>
                       Upload relevant documents
                     </li>
                     <li className="flex items-center text-sm text-gray-600">
@@ -399,6 +471,15 @@ const ChatInterface: React.FC = () => {
                     </li>
                   </ul>
                 </div>
+
+                {activeChat.caseData.caseType && (
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Case Type</h3>
+                    <div className="bg-primary-50 border border-primary-200 rounded-lg p-3">
+                      <p className="text-sm font-medium text-primary-900">{activeChat.caseData.caseType}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
