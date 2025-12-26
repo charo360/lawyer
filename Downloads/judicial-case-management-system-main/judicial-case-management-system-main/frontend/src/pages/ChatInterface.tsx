@@ -22,6 +22,12 @@ interface CaseData {
   documents: Document[];
   caseType?: string;
   status: string;
+  activeDocument?: {
+    title: string;
+    content: string;
+    type: string;
+    isGenerating: boolean;
+  };
 }
 
 interface ChatSession {
@@ -75,7 +81,7 @@ const ChatInterface: React.FC = () => {
           sender: 'ai',
           content: "Hi! I'm here to help with your legal matter. What brings you here today?",
           timestamp: new Date(),
-          suggestions: ['Upload a document', 'Connect with a lawyer', 'Tell me about your case']
+          suggestions: ['Create an NDA', 'Upload a document', 'Connect with a lawyer', 'Tell me about your case']
         }
       ],
       caseData: {
@@ -298,11 +304,118 @@ const ChatInterface: React.FC = () => {
   const handleSuggestionClick = (suggestion: string) => {
     if (suggestion.toLowerCase().includes('lawyer')) {
       setRightPanelView('lawyers');
-    } else if (suggestion.toLowerCase().includes('document')) {
-      setRightPanelView('documents');
+    } else if (suggestion.toLowerCase().includes('nda') || suggestion.toLowerCase().includes('create')) {
+      // Start document generation
+      startDocumentGeneration('Non-Disclosure Agreement', 'NDA');
+    } else if (suggestion.toLowerCase().includes('upload') || suggestion.toLowerCase().includes('document')) {
       // Simulate document upload for demo
       simulateDocumentUpload();
     }
+  };
+
+  const startDocumentGeneration = (title: string, type: string) => {
+    if (!activeChat) return;
+    
+    // Switch to documents tab
+    setRightPanelView('documents');
+    
+    // Start generating document
+    setChatSessions(prev => prev.map(chat => 
+      chat.id === activeChatId 
+        ? {
+            ...chat,
+            caseData: {
+              ...chat.caseData,
+              activeDocument: {
+                title: title,
+                content: '',
+                type: type,
+                isGenerating: true
+              }
+            }
+          }
+        : chat
+    ));
+
+    // Simulate document generation (in real app, this would be AI-generated)
+    const sampleContent = `NON-DISCLOSURE AGREEMENT
+
+This Non-Disclosure Agreement (the "Agreement") is entered into as of ${new Date().toLocaleDateString()} by and between:
+
+PARTY A: [Company Name]
+Address: [Company Address]
+
+AND
+
+PARTY B: [Recipient Name]
+Address: [Recipient Address]
+
+WHEREAS, the parties wish to explore a business opportunity of mutual interest and in connection with this opportunity, Party A may disclose to Party B certain confidential technical and business information which Party A desires Party B to treat as confidential.
+
+NOW, THEREFORE, in consideration of the mutual covenants and agreements contained herein, the parties agree as follows:
+
+1. DEFINITION OF CONFIDENTIAL INFORMATION
+"Confidential Information" means any information disclosed by Party A to Party B, either directly or indirectly, in writing, orally, or by inspection of tangible objects.
+
+2. NON-DISCLOSURE AND NON-USE OBLIGATIONS
+Party B shall:
+a) Hold and maintain the Confidential Information in strict confidence
+b) Not disclose the Confidential Information to any third parties
+c) Not use the Confidential Information for any purpose except as authorized by this Agreement
+
+3. TERM
+This Agreement shall remain in effect for a period of [X] years from the date of execution.
+
+4. GOVERNING LAW
+This Agreement shall be governed by and construed in accordance with the laws of Kenya.
+
+IN WITNESS WHEREOF, the parties have executed this Agreement as of the date first written above.
+
+_______________________          _______________________
+Party A Signature                Party B Signature
+
+Date: _______________            Date: _______________`;
+
+    // Simulate typing effect
+    let currentIndex = 0;
+    const typingInterval = setInterval(() => {
+      if (currentIndex < sampleContent.length) {
+        const chunk = sampleContent.slice(0, currentIndex + 50);
+        setChatSessions(prev => prev.map(chat => 
+          chat.id === activeChatId 
+            ? {
+                ...chat,
+                caseData: {
+                  ...chat.caseData,
+                  activeDocument: chat.caseData.activeDocument ? {
+                    ...chat.caseData.activeDocument,
+                    content: chunk
+                  } : undefined
+                }
+              }
+            : chat
+        ));
+        currentIndex += 50;
+      } else {
+        clearInterval(typingInterval);
+        // Mark as complete
+        setChatSessions(prev => prev.map(chat => 
+          chat.id === activeChatId 
+            ? {
+                ...chat,
+                caseData: {
+                  ...chat.caseData,
+                  activeDocument: chat.caseData.activeDocument ? {
+                    ...chat.caseData.activeDocument,
+                    isGenerating: false
+                  } : undefined,
+                  progress: Math.min(chat.caseData.progress + 30, 100)
+                }
+              }
+            : chat
+        ));
+      }
+    }, 100);
   };
 
   const simulateDocumentUpload = () => {
@@ -864,7 +977,15 @@ const ChatInterface: React.FC = () => {
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Documents ({activeChat.caseData.documents.length})</h3>
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-gray-900">Uploaded Files ({activeChat.caseData.documents.length})</h3>
+                    <button 
+                      onClick={simulateDocumentUpload}
+                      className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+                    >
+                      + Upload File
+                    </button>
+                  </div>
                   {activeChat.caseData.documents.length > 0 ? (
                     <div className="space-y-2">
                       {activeChat.caseData.documents.map((doc) => (
@@ -885,12 +1006,12 @@ const ChatInterface: React.FC = () => {
                       ))}
                     </div>
                   ) : (
-                    <div className="text-center py-8 text-gray-500">
+                    <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-lg">
                       <svg className="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
-                      <p>No documents yet</p>
-                      <p className="text-sm mt-2">Upload documents in the chat to get started</p>
+                      <p>No files uploaded yet</p>
+                      <p className="text-sm mt-2">Upload evidence, contracts, or case documents</p>
                     </div>
                   )}
                 </div>
@@ -979,60 +1100,95 @@ const ChatInterface: React.FC = () => {
             )}
 
             {rightPanelView === 'documents' && activeChat && (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-gray-900">All Documents</h3>
-                  <button className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium">
-                    + Upload Document
-                  </button>
-                </div>
-                
-                {activeChat.caseData.documents.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-4">
-                    {activeChat.caseData.documents.map((doc) => (
-                      <div key={doc.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center space-x-4">
-                            <div className="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center">
-                              <svg className="w-6 h-6 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                              </svg>
-                            </div>
-                            <div className="flex-1">
-                              <h4 className="font-semibold text-gray-900">{doc.name}</h4>
-                              <p className="text-sm text-gray-600">{doc.type}</p>
-                              <p className="text-xs text-gray-500 mt-1">
-                                Uploaded {doc.uploadedAt.toLocaleDateString()}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex space-x-2">
-                            <button className="px-3 py-1 text-sm text-primary-600 hover:bg-primary-50 rounded">
-                              View
-                            </button>
-                            <button className="px-3 py-1 text-sm text-gray-600 hover:bg-gray-50 rounded">
-                              Download
-                            </button>
-                            <button className="px-3 py-1 text-sm text-red-600 hover:bg-red-50 rounded">
-                              Delete
-                            </button>
+              <div className="h-full flex flex-col">
+                {activeChat.caseData.activeDocument ? (
+                  <>
+                    {/* Document Header */}
+                    <div className="border-b border-gray-200 pb-4 mb-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <div>
+                          <h3 className="text-xl font-bold text-gray-900">{activeChat.caseData.activeDocument.title}</h3>
+                          <p className="text-sm text-gray-600">{activeChat.caseData.activeDocument.type}</p>
+                        </div>
+                        <div className="flex space-x-2">
+                          <button className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
+                            Save Draft
+                          </button>
+                          <button className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">
+                            Download PDF
+                          </button>
+                        </div>
+                      </div>
+                      
+                      {/* Formatting Toolbar */}
+                      <div className="flex items-center space-x-1 p-2 bg-gray-50 rounded-lg">
+                        <button className="p-2 hover:bg-gray-200 rounded" title="Bold">
+                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M11 3H5a1 1 0 000 2h6a1 1 0 100-2zM5 7h6a1 1 0 110 2H5a1 1 0 110-2zM5 11h6a1 1 0 110 2H5a1 1 0 110-2z" />
+                          </svg>
+                        </button>
+                        <button className="p-2 hover:bg-gray-200 rounded" title="Italic">
+                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M10 3a1 1 0 011 1v12a1 1 0 11-2 0V4a1 1 0 011-1z" />
+                          </svg>
+                        </button>
+                        <button className="p-2 hover:bg-gray-200 rounded" title="Underline">
+                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M10 2a1 1 0 011 1v8a3 3 0 11-6 0V3a1 1 0 112 0v8a1 1 0 102 0V3a1 1 0 011-1z" />
+                          </svg>
+                        </button>
+                        <div className="w-px h-6 bg-gray-300 mx-2"></div>
+                        <button className="p-2 hover:bg-gray-200 rounded" title="Align Left">
+                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h6a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" />
+                          </svg>
+                        </button>
+                        <button className="p-2 hover:bg-gray-200 rounded" title="Align Center">
+                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3 4a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm0 4a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm-3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" />
+                          </svg>
+                        </button>
+                      </div>
+                      
+                      {activeChat.caseData.activeDocument.isGenerating && (
+                        <div className="mt-3 flex items-center space-x-2 text-sm text-primary-600">
+                          <div className="w-4 h-4 border-2 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
+                          <span>AI is generating your document...</span>
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Document Editor */}
+                    <div className="flex-1 overflow-y-auto">
+                      <div className="bg-white border border-gray-200 rounded-lg p-8 shadow-sm min-h-[600px]">
+                        <div className="prose max-w-none">
+                          <div 
+                            className="whitespace-pre-wrap text-gray-900 leading-relaxed"
+                            style={{ fontFamily: 'Georgia, serif', fontSize: '14px', lineHeight: '1.8' }}
+                          >
+                            {activeChat.caseData.activeDocument.content || 'Document content will appear here as it\'s generated...'}
                           </div>
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  </>
                 ) : (
-                  <div className="text-center py-16 bg-gray-50 rounded-lg">
-                    <svg className="w-20 h-20 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <h4 className="text-lg font-medium text-gray-900 mb-2">No documents yet</h4>
-                    <p className="text-sm text-gray-600 mb-4">
-                      Upload documents for your case, contracts, or legal needs
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      Supported: PDF, DOCX, Images, and more
-                    </p>
+                  <div className="flex items-center justify-center h-full">
+                    <div className="text-center py-16">
+                      <svg className="w-24 h-24 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      <h4 className="text-xl font-semibold text-gray-900 mb-2">No Active Document</h4>
+                      <p className="text-gray-600 mb-4">
+                        Ask the AI to create a document in the chat
+                      </p>
+                      <div className="text-sm text-gray-500 space-y-1">
+                        <p>Try saying:</p>
+                        <p className="font-medium">"Create an NDA"</p>
+                        <p className="font-medium">"Draft a contract"</p>
+                        <p className="font-medium">"Generate a legal opinion"</p>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
