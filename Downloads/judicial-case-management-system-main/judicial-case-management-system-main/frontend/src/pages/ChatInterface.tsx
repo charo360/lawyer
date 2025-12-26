@@ -7,7 +7,14 @@ interface Message {
   content: string;
   timestamp: Date;
   suggestions?: string[];
-  audioUrl?: string; // URL to audio recording if message was spoken
+  audioUrl?: string;
+  attachments?: {
+    id: string;
+    name: string;
+    type: string;
+    size: number;
+    url?: string;
+  }[];
 }
 
 interface Document {
@@ -102,6 +109,8 @@ const ChatInterface: React.FC = () => {
   const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const activeChat = chatSessions.find(chat => chat.id === activeChatId);
@@ -198,8 +207,15 @@ const ChatInterface: React.FC = () => {
     setRightPanelView('summary');
   };
 
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (files) {
+      setSelectedFiles(Array.from(files));
+    }
+  };
+
   const handleSendMessage = async () => {
-    if (!inputValue.trim() || !activeChat) return;
+    if ((!inputValue.trim() && selectedFiles.length === 0) || !activeChat) return;
 
     // Create audio blob if we have recorded audio
     let audioUrl: string | undefined;
@@ -209,13 +225,46 @@ const ChatInterface: React.FC = () => {
       setAudioChunks([]); // Clear chunks after creating blob
     }
 
+    // Process file attachments
+    const attachments = selectedFiles.map(file => ({
+      id: Date.now().toString() + Math.random(),
+      name: file.name,
+      type: file.type || 'application/octet-stream',
+      size: file.size,
+      url: URL.createObjectURL(file)
+    }));
+
     const userMessage: Message = {
       id: Date.now().toString(),
       sender: 'user',
-      content: inputValue,
+      content: inputValue || '📎 Uploaded documents',
       timestamp: new Date(),
-      audioUrl: audioUrl
+      audioUrl: audioUrl,
+      attachments: attachments.length > 0 ? attachments : undefined
     };
+
+    // Add uploaded files to case documents
+    if (attachments.length > 0) {
+      const newDocs: Document[] = attachments.map(att => ({
+        id: att.id,
+        name: att.name,
+        type: att.type,
+        uploadedAt: new Date()
+      }));
+      
+      setChatSessions(prev => prev.map(chat => 
+        chat.id === activeChatId 
+          ? {
+              ...chat,
+              caseData: {
+                ...chat.caseData,
+                documents: [...chat.caseData.documents, ...newDocs],
+                progress: Math.min(chat.caseData.progress + 10, 100)
+              }
+            }
+          : chat
+      ));
+    }
 
     // Update the active chat with the new message
     setChatSessions(prev => prev.map(chat => 
@@ -232,6 +281,11 @@ const ChatInterface: React.FC = () => {
     ));
 
     setInputValue('');
+    setSelectedFiles([]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+
     setIsAiTyping(true);
 
     // Simulate AI response
@@ -239,7 +293,9 @@ const ChatInterface: React.FC = () => {
       const aiMessage: Message = {
         id: (Date.now() + 1).toString(),
         sender: 'ai',
-        content: "I understand. Let me help you with that. Can you provide more details about your situation?",
+        content: attachments.length > 0 
+          ? `I've received your ${attachments.length} document(s). Let me analyze them to better understand your case.`
+          : "I understand. Let me help you with that. Can you provide more details about your situation?",
         timestamp: new Date(),
         suggestions: ['Upload relevant documents', 'Connect with a lawyer', 'Continue explaining']
       };
@@ -812,6 +868,24 @@ Date: _______________            Date: _______________`;
                 <div className={`max-w-[80%] ${message.sender === 'user' ? 'bg-primary-600 text-white' : 'bg-white text-gray-900'} rounded-lg px-4 py-3 shadow-sm`}>
                   <p className="text-sm">{message.content}</p>
                   
+                  {/* File attachments if message has uploaded files */}
+                  {message.attachments && message.attachments.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-white border-opacity-20">
+                      <p className="text-xs opacity-75 mb-2">📎 Attached files:</p>
+                      <div className="space-y-2">
+                        {message.attachments.map((attachment) => (
+                          <div key={attachment.id} className="flex items-center space-x-2 bg-white bg-opacity-20 rounded px-2 py-1">
+                            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
+                            </svg>
+                            <span className="text-xs flex-1">{attachment.name}</span>
+                            <span className="text-xs opacity-75">{(attachment.size / 1024).toFixed(1)} KB</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
                   {/* Audio playback if message has audio recording */}
                   {message.audioUrl && (
                     <div className="mt-3 pt-3 border-t border-white border-opacity-20">
@@ -872,8 +946,40 @@ Date: _______________            Date: _______________`;
                 </div>
               </div>
             )}
+            {selectedFiles.length > 0 && (
+              <div className="mb-3 flex flex-wrap gap-2">
+                {selectedFiles.map((file, idx) => (
+                  <div key={idx} className="flex items-center space-x-2 bg-primary-50 border border-primary-200 rounded-lg px-3 py-2">
+                    <svg className="w-4 h-4 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span className="text-sm text-primary-900">{file.name}</span>
+                    <button
+                      onClick={() => setSelectedFiles(prev => prev.filter((_, i) => i !== idx))}
+                      className="text-primary-600 hover:text-primary-800"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="flex items-start space-x-2">
-              <button className="p-2 text-gray-400 hover:text-gray-600 mt-2">
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileSelect}
+                multiple
+                className="hidden"
+                accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png"
+              />
+              <button 
+                onClick={() => fileInputRef.current?.click()}
+                className="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg mt-2"
+                title="Upload documents"
+              >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
                 </svg>
@@ -909,7 +1015,7 @@ Date: _______________            Date: _______________`;
               </button>
               <button
                 onClick={handleSendMessage}
-                disabled={!inputValue.trim() || isRecording}
+                disabled={(!inputValue.trim() && selectedFiles.length === 0) || isRecording}
                 className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Send
@@ -977,15 +1083,7 @@ Date: _______________            Date: _______________`;
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-semibold text-gray-900">Uploaded Files ({activeChat.caseData.documents.length})</h3>
-                    <button 
-                      onClick={simulateDocumentUpload}
-                      className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
-                    >
-                      + Upload File
-                    </button>
-                  </div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Uploaded Files ({activeChat.caseData.documents.length})</h3>
                   {activeChat.caseData.documents.length > 0 ? (
                     <div className="space-y-2">
                       {activeChat.caseData.documents.map((doc) => (
