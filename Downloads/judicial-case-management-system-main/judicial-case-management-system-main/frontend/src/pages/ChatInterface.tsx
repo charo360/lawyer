@@ -675,8 +675,19 @@ const ChatInterface: React.FC = () => {
 
           {/* Chat Input */}
           <div className="border-t border-gray-200 bg-white p-4">
-            <div className="flex items-end space-x-2">
-              <button className="p-2 text-gray-400 hover:text-gray-600">
+            {isRecording && (
+              <div className="mb-3 px-4 py-2 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                    <span className="text-sm font-medium text-red-700">Recording in progress...</span>
+                  </div>
+                  <span className="text-xs text-red-600">Speak clearly - your voice is being transcribed</span>
+                </div>
+              </div>
+            )}
+            <div className="flex items-start space-x-2">
+              <button className="p-2 text-gray-400 hover:text-gray-600 mt-2">
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
                 </svg>
@@ -685,9 +696,16 @@ const ChatInterface: React.FC = () => {
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder={isRecording ? "Listening..." : "Type your message or use voice..."}
-                className="flex-1 resize-none border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                rows={1}
+                placeholder={isRecording ? "Your speech appears here as you talk..." : "Type your message or use voice..."}
+                className={`flex-1 resize-none border rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500 ${
+                  isRecording 
+                    ? 'border-red-300 bg-red-50 text-gray-900 min-h-[120px]' 
+                    : 'border-gray-300 min-h-[60px]'
+                }`}
+                style={{ 
+                  maxHeight: '300px',
+                  overflowY: 'auto'
+                }}
                 disabled={isRecording}
               />
               <button
