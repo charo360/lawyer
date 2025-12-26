@@ -5,6 +5,7 @@ import { useAuth } from './hooks/useAuth';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import ChatInterface from './pages/ChatInterface';
 import DashboardPage from './pages/DashboardPage';
 import ConsultationPage from './pages/ConsultationPage';
 import BookConsultationPage from './pages/BookConsultationPage';
@@ -26,10 +27,14 @@ function AppRoutes() {
 
   return (
     <Routes>
-      <Route path="/" element={!user ? <LandingPage /> : <Navigate to="/dashboard" />} />
-      <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/dashboard" />} />
-      <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/dashboard" />} />
-      <Route path="/lawyer-register" element={!user ? <LawyerRegisterPage /> : <Navigate to="/dashboard" />} />
+      <Route path="/" element={!user ? <LandingPage /> : <Navigate to="/chat" />} />
+      <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/chat" />} />
+      <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/chat" />} />
+      <Route path="/lawyer-register" element={!user ? <LawyerRegisterPage /> : <Navigate to="/chat" />} />
+      <Route
+        path="/chat"
+        element={user ? <ChatInterface /> : <Navigate to="/" />}
+      />
       <Route
         path="/dashboard"
         element={user ? <DashboardPage /> : <Navigate to="/" />}
