@@ -7,6 +7,7 @@ interface Message {
   content: string;
   timestamp: Date;
   suggestions?: string[];
+  audioUrl?: string; // URL to audio recording if message was spoken
 }
 
 interface Document {
@@ -91,6 +92,8 @@ const ChatInterface: React.FC = () => {
   const [isRecording, setIsRecording] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
   const [isAiTyping, setIsAiTyping] = useState(false);
+  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
+  const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const activeChat = chatSessions.find(chat => chat.id === activeChatId);
@@ -110,31 +113,55 @@ const ChatInterface: React.FC = () => {
       const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       const recognitionInstance = new SpeechRecognition();
       
-      recognitionInstance.continuous = false;
+      recognitionInstance.continuous = true; // Keep listening continuously
       recognitionInstance.interimResults = true;
       recognitionInstance.lang = 'en-US';
+      recognitionInstance.maxAlternatives = 1;
 
       recognitionInstance.onresult = (event: any) => {
-        const transcript = Array.from(event.results)
-          .map((result: any) => result[0])
-          .map((result: any) => result.transcript)
-          .join('');
-        
-        setInputValue(transcript);
+        let finalTranscript = '';
+        let interimTranscript = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript + ' ';
+          } else {
+            interimTranscript += transcript;
+          }
+        }
+
+        // Update input with both final and interim results
+        setInputValue(prev => {
+          const newValue = prev + finalTranscript;
+          return newValue || interimTranscript;
+        });
       };
 
       recognitionInstance.onend = () => {
-        setIsRecording(false);
+        // Only set recording to false if user manually stopped it
+        // Otherwise, restart to keep continuous recording
+        if (isRecording) {
+          try {
+            recognitionInstance.start();
+          } catch (e) {
+            setIsRecording(false);
+          }
+        }
       };
 
       recognitionInstance.onerror = (event: any) => {
         console.error('Speech recognition error:', event.error);
+        if (event.error === 'no-speech' || event.error === 'audio-capture') {
+          // Don't stop on these errors, just continue
+          return;
+        }
         setIsRecording(false);
       };
 
       setRecognition(recognitionInstance);
     }
-  }, []);
+  }, [isRecording]);
 
   const createNewChat = () => {
     const newChatId = Date.now().toString();
@@ -166,11 +193,20 @@ const ChatInterface: React.FC = () => {
   const handleSendMessage = async () => {
     if (!inputValue.trim() || !activeChat) return;
 
+    // Create audio blob if we have recorded audio
+    let audioUrl: string | undefined;
+    if (audioChunks.length > 0) {
+      const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+      audioUrl = URL.createObjectURL(audioBlob);
+      setAudioChunks([]); // Clear chunks after creating blob
+    }
+
     const userMessage: Message = {
       id: Date.now().toString(),
       sender: 'user',
       content: inputValue,
-      timestamp: new Date()
+      timestamp: new Date(),
+      audioUrl: audioUrl
     };
 
     // Update the active chat with the new message
@@ -274,19 +310,49 @@ const ChatInterface: React.FC = () => {
     }
   };
 
-  const toggleVoiceRecording = () => {
+  const toggleVoiceRecording = async () => {
     if (!recognition) {
       alert('Voice recognition is not supported in your browser. Please use Chrome, Edge, or Safari.');
       return;
     }
 
     if (isRecording) {
+      // Stop recording
       recognition.stop();
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
       setIsRecording(false);
     } else {
+      // Start recording
       setInputValue(''); // Clear input before starting
-      recognition.start();
-      setIsRecording(true);
+      setAudioChunks([]);
+      
+      try {
+        // Start audio recording
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const recorder = new MediaRecorder(stream);
+        
+        recorder.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            setAudioChunks(prev => [...prev, event.data]);
+          }
+        };
+        
+        recorder.onstop = () => {
+          stream.getTracks().forEach(track => track.stop());
+        };
+        
+        recorder.start();
+        setMediaRecorder(recorder);
+        
+        // Start speech recognition
+        recognition.start();
+        setIsRecording(true);
+      } catch (error) {
+        console.error('Error accessing microphone:', error);
+        alert('Could not access microphone. Please check your permissions.');
+      }
     }
   };
 
@@ -559,6 +625,23 @@ const ChatInterface: React.FC = () => {
               <div key={message.id} className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[80%] ${message.sender === 'user' ? 'bg-primary-600 text-white' : 'bg-white text-gray-900'} rounded-lg px-4 py-3 shadow-sm`}>
                   <p className="text-sm">{message.content}</p>
+                  
+                  {/* Audio playback if message has audio recording */}
+                  {message.audioUrl && (
+                    <div className="mt-3 pt-3 border-t border-white border-opacity-20">
+                      <div className="flex items-center space-x-2">
+                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clipRule="evenodd" />
+                        </svg>
+                        <audio controls className="flex-1 h-8" style={{ maxWidth: '100%' }}>
+                          <source src={message.audioUrl} type="audio/webm" />
+                          Your browser does not support audio playback.
+                        </audio>
+                      </div>
+                      <p className="text-xs opacity-75 mt-1">🎤 Voice recording available for lawyer review</p>
+                    </div>
+                  )}
+                  
                   {message.suggestions && message.suggestions.length > 0 && (
                     <div className="mt-3 space-y-2">
                       <p className="text-xs opacity-75">Suggestions:</p>
