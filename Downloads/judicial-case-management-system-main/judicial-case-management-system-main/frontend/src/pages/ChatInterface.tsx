@@ -3,7 +3,7 @@ import { useAuth } from '../hooks/useAuth';
 
 interface Message {
   id: string;
-  sender: 'user' | 'ai';
+  sender: 'user' | 'ai' | 'lawyer';
   content: string;
   timestamp: Date;
   suggestions?: string[];
@@ -15,6 +15,7 @@ interface Message {
     size: number;
     url?: string;
   }[];
+  senderName?: string;
 }
 
 interface Document {
@@ -44,6 +45,13 @@ interface ChatSession {
   timestamp: Date;
   messages: Message[];
   caseData: CaseData;
+  assignedLawyer?: {
+    id: string;
+    name: string;
+    specialty: string;
+    avatar?: string;
+  };
+  lawyerMessages: Message[];
 }
 
 type RightPanelView = 'summary' | 'documents' | 'lawyers' | 'manage';
@@ -343,7 +351,8 @@ const ChatInterface: React.FC = () => {
         progress: 0,
         documents: [],
         status: 'Building case'
-      }
+      },
+      lawyerMessages: []
     };
     setChatSessions(prev => [newChat, ...prev]);
     setActiveChatId(newChatId);
