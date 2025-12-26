@@ -1,0 +1,1676 @@
+// This is your Prisma schema file for Supabase,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =====================================
+// ENUMS FOR TYPE SAFETY
+// =====================================
+
+enum UserRole {
+  JUDGE
+  REGISTRAR
+  CLERK
+  ADMIN
+  ADVOCATE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum CaseStatus {
+  // Pre-Filing
+  DRAFT // Case being prepared
+
+  // Filing & Service (Order 5 Civil Procedure Rules)
+  PLAINT_FILED // Plaint filed, awaiting service
+  AWAITING_SERVICE // Service process initiated
+  SERVED // Plaint served on defendant
+  SERVICE_DISPUTED // Defendant disputes service
+
+  // Response Period (15 days after service)
+  AWAITING_RESPONSE // Waiting for defence/objection
+  RESPONSE_OVERDUE // Response deadline passed
+
+  // Preliminary Objection Workflow (Order 9 Rule 27)
+  PRELIMINARY_OBJECTION_FILED // Objection raised before defence
+  OBJECTION_HEARING_SCHEDULED // Hearing date set for objection
+  OBJECTION_UNDER_CONSIDERATION // Court deliberating on objection
+  OBJECTION_UPHELD // Objection granted - case terminated
+  OBJECTION_DISMISSED // Objection rejected - case proceeds
+
+  // Defence & Pleadings
+  DEFENCE_FILED // Defendant's response received
+  REPLY_FILED // Plaintiff's response to defence
+  PLEADINGS_CLOSED // All pleadings complete
+
+  // Pre-Trial & Case Management
+  PRE_TRIAL_CONFERENCE // Settlement/case management
+  DIRECTIONS_ISSUED // Court directions for trial
+  WITNESS_STATEMENTS_FILED // Evidence preparation
+
+  // Trial Process
+  HEARING_SCHEDULED // Trial date set
+  HEARING_IN_PROGRESS // Currently being heard
+  SUBMISSIONS_FILED // Written arguments submitted
+  JUDGMENT_RESERVED // Decision pending
+
+  // Post-Trial
+  JUDGMENT_DELIVERED // Final decision given
+  DECREE_EXTRACTED // Formal order obtained
+
+  // Appeal Process (Article 165 Constitution)
+  APPEALED // Appeal filed
+  APPEAL_PENDING // With appellate court
+  APPEAL_DECIDED // Appeal determined
+
+  // Closure
+  SATISFIED // Judgment complied with
+  EXECUTED // Enforcement completed
+  CLOSED // File closed
+
+  // Special Circumstances
+  STRUCK_OUT // Case dismissed for non-prosecution
+  WITHDRAWN // Voluntarily discontinued
+  SETTLED // Parties reached agreement
+}
+
+enum CaseType {
+  CRIMINAL
+  CIVIL
+  COMMERCIAL
+  FAMILY
+  LAND // Environment & Land Court matters
+  SUCCESSION // Estate administration
+  CONSTITUTIONAL
+  ELECTION_PETITION
+  JUDICIAL_REVIEW
+  EMPLOYMENT // Labour disputes
+  TAX // Tax appeals
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum HearingStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  POSTPONED
+  CANCELLED
+}
+
+enum HearingType {
+  PRELIMINARY
+  MENTION
+  HEARING
+  JUDGMENT_DELIVERY
+  TAXATION
+  CASE_MANAGEMENT
+}
+
+enum ResearchStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+enum MeetingPlatform {
+  ZOOM
+  GOOGLE_MEET
+  MICROSOFT_TEAMS
+  OTHER
+}
+
+enum TranscriptionProvider {
+  MEETING_CAPTIONS // Native platform captions
+  RECALL_AI_ASYNC // Recall.ai async transcription
+  OPENAI_WHISPER // OpenAI Whisper API
+}
+
+// Core User model (simplified for Supabase integration)
+model User {
+  // Primary identification
+  id       String  @id @default(cuid())
+  email    String  @unique
+  mobile   String? @unique
+  password String
+
+  // Personal information
+  firstName String
+  lastName  String
+  fullName  String // Computed field for search optimization
+  title     String? // Mr., Mrs., Hon. Justice, etc.
+
+  // Professional details
+  role        UserRole
+  status      UserStatus @default(PENDING_VERIFICATION)
+  employeeId  String?    @unique
+  courtId     String?
+  department  String?
+  designation String?
+
+  // 2FA Security fields
+  twoFactorEnabled      Boolean @default(false)
+  twoFactorSecret       String? // TOTP secret (encrypted)
+  backupCodes           Json? // Array of one-time backup codes (encrypted)
+  smsEnabled            Boolean @default(false)
+  emailTwoFactorEnabled Boolean @default(false)
+
+  // Security tracking
+  lastLoginAt         DateTime?
+  lastLoginIp         String?
+  failedLoginAttempts Int       @default(0)
+  accountLockedUntil  DateTime?
+  passwordChangedAt   DateTime  @default(now())
+
+  // Profile and preferences
+  profileImage         String?
+  preferences          Json? // User preferences as JSON
+  notificationSettings Json? // Notification settings
+
+  // Invitation-only registration
+  invitedBy            String? // User ID who invited this user
+  invitedAt            DateTime?
+  invitationToken      String?   @unique
+  invitationAcceptedAt DateTime?
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+
+  // Relationships
+  assignedCases         Case[]              @relation("AssignedJudge")
+  createdCases          Case[]              @relation("CreatedBy")
+  documents             Document[]          @relation("DocumentCreator")
+  hearings              Hearing[]           @relation("HearingJudge")
+  loginAttempts         LoginAttempt[]
+  receivedNotifications Notification[]
+  caseActivities        CaseActivity[]
+  twoFactorTokens       TwoFactorToken[]
+  otpCodes              OtpCode[]
+  passwordResets        PasswordReset[]
+  tokenBlacklist        TokenBlacklist[]
+  inviter               User?               @relation("UserInvitations", fields: [invitedBy], references: [id])
+  invitedUsers          User[]              @relation("UserInvitations")
+  legalReferences       LegalReference[]
+  researchSessions      ResearchSession[]
+  chatSessions          ChatSession[]
+  threads               Thread[]
+  conversationUsage     ConversationUsage[]
+
+  // Document generation relationships
+  createdTemplates   DocumentTemplate[]        @relation
+  modifiedTemplates  DocumentTemplate[]        @relation("TemplateModifier")
+  generatedDocuments GeneratedDocument[]       @relation
+  reviewedDocuments  GeneratedDocument[]       @relation("DocumentReviewer")
+  approvedDocuments  GeneratedDocument[]       @relation("DocumentApprover")
+  rejectedDocuments  GeneratedDocument[]       @relation("DocumentRejector")
+  publishedDocuments GeneratedDocument[]       @relation("DocumentPublisher")
+  createdTriggers    WorkflowTrigger[]         @relation
+  modifiedTriggers   WorkflowTrigger[]         @relation("TriggerModifier")
+  queuedDocuments    DocumentGenerationQueue[] @relation
+
+  // Public portal relationships
+  linkedPublicUser      PublicUser?                 @relation("PublicToAdvocate")
+  consultationsAssigned Consultation[]              @relation("ConsultationAdvocate")
+  reviewedPublicDocs    GeneratedPublicDocument[]   @relation("PublicDocReviewer")
+  lawyerAvailability    LawyerAvailability?         @relation("LawyerAvailability")
+  consultationBookings  ConsultationBooking[]       @relation("ConsultationBookings")
+
+  @@index([email])
+  @@index([role, status])
+  @@index([employeeId])
+  @@index([invitationToken])
+  @@index([invitedBy])
+  @@index([createdAt])
+  // Indexes for performance
+  @@map("users")
+}
+
+// Core Case model (simplified for initial migration)
+model Case {
+  // Primary identification
+  id         String @id @default(cuid())
+  caseNumber String @unique // e.g., "HCCC/123/2025"
+  title      String // Case title/name
+
+  // Case categorization
+  type     CaseType
+  status   CaseStatus @default(DRAFT)
+  priority String     @default("NORMAL") // HIGH, NORMAL, LOW
+  category String? // Sub-category within type
+  subject  String? // Brief subject/matter
+
+  // Case description and details
+  description String? @db.Text
+  summary     String? @db.Text
+  facts       String? @db.Text
+  legalIssues Json? // Array of legal issues identified
+
+  // Parties information (stored as JSON for flexibility)
+  parties   Json // {plaintiffs: [], defendants: [], advocates: []}
+  advocates Json? // Detailed advocate information
+
+  // Financial information
+  filingFee   Decimal? @db.Decimal(10, 2)
+  claimAmount Decimal? @db.Decimal(15, 2)
+  currency    String   @default("KES")
+
+  // Critical dates
+  filingDate       DateTime
+  nextHearingDate  DateTime?
+  rulingDeadline   DateTime // Auto-calculated: filingDate + 30 days
+  lastActivityDate DateTime  @default(now())
+
+  // Assignment and court details
+  judgeId      String?
+  courtRoom    String?
+  courtStation String  @default("High Court")
+  registrarId  String?
+
+  // Case progression tracking
+  currentStage    String? // e.g., "Pleadings", "Evidence", "Arguments"
+  progressPercent Int     @default(0)
+  milestones      Json? // Array of case milestones
+
+  // AI and analytics
+  complexityScore   Int?  @default(5) // 1-10 scale
+  estimatedDuration Int? // Expected duration in days
+  tags              Json? // Array of tags for classification
+  keywords          Json? // Extracted keywords for search
+
+  // Compliance and monitoring
+  isUrgent                Boolean @default(false)
+  requiresSpecialHandling Boolean @default(false)
+  confidentialityLevel    String  @default("PUBLIC") // PUBLIC, RESTRICTED, CONFIDENTIAL
+
+  // Archive and closure
+  isArchived    Boolean   @default(false)
+  archivedAt    DateTime?
+  archivedBy    String?
+  closureReason String?
+  closureDate   DateTime?
+
+  // Auto-research tracking
+  autoResearchStatus      ResearchStatus? @default(PENDING)
+  autoResearchStartedAt   DateTime?
+  autoResearchCompletedAt DateTime?
+  autoResearchError       String?         @db.Text
+
+  // Document extraction tracking
+  extractionsCompleted Int    @default(0) // How many docs finished extracting
+  extractionsTotal     Int    @default(0) // Total docs attached to case
+  extractionStatus     String @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
+
+  // Post-creation processing tracking (async background jobs)
+  postCreationProcessingStatus      String?   @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED, COMPLETED_WITH_ERRORS, FAILED
+  postCreationProcessingStartedAt   DateTime?
+  postCreationProcessingCompletedAt DateTime?
+  postCreationProcessingError       String?   @db.Text
+
+  // OpenAI Assistant integration
+  assistantId   String? // OpenAI Assistant ID for this case
+  vectorStoreId String? // OpenAI Vector Store ID for case documents
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+
+  // Relationships
+  judge            User?             @relation("AssignedJudge", fields: [judgeId], references: [id])
+  creator          User?             @relation("CreatedBy", fields: [createdBy], references: [id])
+  documents        Document[]
+  hearings         Hearing[]
+  activities       CaseActivity[]
+  notifications    Notification[]
+  judgment         Judgment?
+  legalReferences  LegalReference[]
+  researchSessions ResearchSession[]
+
+  // Case Chat
+  chatSessions      ChatSession[]
+  threads           Thread[]
+  conversationUsage ConversationUsage[]
+
+  // Meeting Transcripts
+  meetingTranscripts MeetingTranscript[]
+
+  // Legal Workflow Relationships
+  serviceRecords        ServiceRecord[]
+  responseDeadlines     ResponseDeadline[]
+  caseExtractions       CaseExtraction[]
+  createdFromExtraction CaseExtraction[]       @relation("CreatedFromExtraction")
+  preliminaryObjections PreliminaryObjection[]
+  urgencyApplications   UrgencyApplication[]
+
+  // Document generation relationships
+  generatedDocuments      GeneratedDocument[]
+  documentGenerationQueue DocumentGenerationQueue[]
+
+  // Public portal relationship
+  publicConsultation Consultation? @relation("ConsultationCase")
+
+  @@index([caseNumber])
+  @@index([status, judgeId])
+  @@index([type, status])
+  @@index([filingDate])
+  @@index([rulingDeadline])
+  @@index([nextHearingDate])
+  @@index([isUrgent, status])
+  @@index([createdAt])
+  // Performance indexes
+  @@map("cases")
+}
+
+// Document model (simplified)
+model Document {
+  // Primary identification
+  id           String @id @default(cuid())
+  filename     String
+  originalName String
+
+  // File properties
+  mimeType String
+  size     Int // File size in bytes
+  fileUrl  String // Storage URL (S3/MinIO)
+  fileHash String? // SHA-256 hash for integrity
+
+  // Document classification
+  documentType String
+  category     String? // Sub-category within type
+  title        String? // Document title/description
+  description  String? @db.Text
+
+  // Processing status and AI fields
+  processingStatus ProcessingStatus @default(PENDING)
+  processingError  String?          @db.Text
+
+  // OCR and text extraction
+  extractedText  String? @db.Text // Full extracted text
+  textConfidence Float? // OCR confidence score (0-1)
+  language       String? // Detected language (en/sw)
+  pageCount      Int? // Number of pages
+
+  // AI processing results
+  summary     String? @db.Text // AI-generated summary
+  keyPoints   Json? // Array of key points
+  legalIssues Json? // Identified legal issues
+  parties     Json? // Extracted party information
+  dates       Json? // Important dates found
+  amounts     Json? // Financial amounts mentioned
+  citations   Json? // Legal citations found
+
+  // Metadata and analysis
+  metadata       Json? // Additional metadata
+  searchableText String? @db.Text // Processed text for search
+  keywords       Json? // Extracted keywords
+  sentiment      String? // Document sentiment analysis
+  complexity     Int? // Complexity score (1-10)
+
+  // Versioning and relationships
+  version          Int     @default(1)
+  parentDocumentId String? // For document versions
+  isCurrentVersion Boolean @default(true)
+
+  // Security and access
+  confidentialityLevel String  @default("PUBLIC")
+  isEncrypted          Boolean @default(false)
+  accessRestrictions   Json? // Access control settings
+
+  // Case relationship (nullable for AI-driven case creation)
+  caseId String?
+
+  // Processing timestamps
+  uploadedAt   DateTime  @default(now())
+  processedAt  DateTime?
+  lastViewedAt DateTime?
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+
+  // Relationships
+  case            Case?            @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  creator         User?            @relation("DocumentCreator", fields: [createdBy], references: [id])
+  parentDoc       Document?        @relation("DocumentVersions", fields: [parentDocumentId], references: [id])
+  versions        Document[]       @relation("DocumentVersions")
+  activities      CaseActivity[]
+  legalReferences LegalReference[]
+
+  @@index([caseId])
+  @@index([documentType, processingStatus])
+  @@index([filename])
+  @@index([uploadedAt])
+  @@index([processingStatus])
+  @@index([parentDocumentId])
+  @@index([createdAt])
+  // Performance indexes
+  @@map("documents")
+}
+
+// Additional models will be added in subsequent migrations
+// For now, focusing on core functionality
+
+// Basic Activity tracking
+model CaseActivity {
+  id String @id @default(cuid())
+
+  action      String // Action performed (created, updated, etc.)
+  description String? @db.Text
+  metadata    Json? // Additional activity data
+
+  // Related entities
+  caseId     String?
+  documentId String?
+  hearingId  String?
+  userId     String
+
+  // Context information
+  ipAddress String?
+  userAgent String?
+  sessionId String?
+
+  // Audit fields
+  createdAt DateTime @default(now())
+
+  // Relationships
+  case     Case?     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  document Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  hearing  Hearing?  @relation(fields: [hearingId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id])
+
+  @@index([caseId, createdAt])
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("case_activities")
+}
+
+// Authentication models
+model LoginAttempt {
+  id String @id @default(cuid())
+
+  email         String
+  successful    Boolean
+  failureReason String?
+
+  // Security tracking
+  ipAddress String
+  userAgent String?
+  location  Json? // Geolocation data
+
+  // User relationship
+  userId String?
+
+  // Timestamps
+  createdAt DateTime @default(now())
+
+  // Relationships
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([email, createdAt])
+  @@index([ipAddress])
+  @@index([successful])
+  @@index([createdAt])
+  @@map("login_attempts")
+}
+
+model TwoFactorToken {
+  id String @id @default(cuid())
+
+  token     String   @unique
+  type      String // SMS, EMAIL, BACKUP
+  used      Boolean  @default(false)
+  expiresAt DateTime
+
+  // User relationship
+  userId String
+
+  // Metadata
+  metadata Json?
+
+  // Timestamps
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("two_factor_tokens")
+}
+
+model OtpCode {
+  id String @id @default(cuid())
+
+  userId    String
+  code      String // 6-digit OTP code
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  verified  Boolean  @default(false)
+
+  // Security tracking
+  ipAddress String?
+  userAgent String?
+
+  // Timestamps
+  createdAt DateTime @default(now())
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([code])
+  @@map("otp_codes")
+}
+
+model PasswordReset {
+  id String @id @default(cuid())
+
+  // Reset token details
+  token     String    @unique
+  expiresAt DateTime
+  used      Boolean   @default(false)
+  usedAt    DateTime?
+
+  // User relationship
+  userId String
+
+  // Security tracking
+  ipAddress String?
+  userAgent String?
+
+  // Timestamps
+  createdAt DateTime @default(now())
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_resets")
+}
+
+model TokenBlacklist {
+  id String @id @default(cuid())
+
+  // Token details
+  jti       String   @unique // JWT ID
+  expiresAt DateTime
+  tokenType String // 'access' or 'refresh'
+
+  // User relationship
+  userId String
+
+  // Blacklist reason
+  reason String? // 'logout', 'security_breach', etc.
+
+  // Timestamps
+  createdAt DateTime @default(now())
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([jti])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("token_blacklist")
+}
+
+model Notification {
+  id String @id @default(cuid())
+
+  // Notification content
+  type     String // DEADLINE_WARNING, HEARING_REMINDER, etc.
+  title    String
+  message  String @db.Text
+  priority String @default("NORMAL") // HIGH, NORMAL, LOW
+
+  // Delivery details
+  channels    Json // Array of delivery channels (email, sms, push)
+  status      String    @default("PENDING") // PENDING, SENT, DELIVERED, FAILED
+  sentAt      DateTime?
+  deliveredAt DateTime?
+
+  // Target and context
+  userId String
+  caseId String?
+
+  // Metadata
+  metadata Json?
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  case Case? @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([type, createdAt])
+  @@index([caseId])
+  @@index([priority, status])
+  @@map("notifications")
+}
+
+model Hearing {
+  id String @id @default(cuid())
+
+  // Hearing scheduling
+  scheduledDateTime DateTime
+  actualStartTime   DateTime?
+  actualEndTime     DateTime?
+  duration          Int? // Duration in minutes
+
+  // Hearing details
+  status      HearingStatus @default(SCHEDULED)
+  hearingType HearingType
+  courtroom   String
+  venue       String? // Physical venue if different
+  isVirtual   Boolean       @default(false)
+  virtualLink String? // Video conference link
+
+  // Hearing agenda and notes
+  agenda       String? @db.Text
+  purpose      String? // Purpose of the hearing
+  notes        String? @db.Text
+  instructions String? @db.Text
+  outcome      String? @db.Text
+
+  // Attendees (stored as JSON for flexibility)
+  attendees Json? // Array of attendee objects
+  absentees Json? // Array of absent parties
+
+  // Case and judge relationship
+  caseId  String
+  judgeId String?
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+
+  // Relationships
+  case       Case              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  judge      User?             @relation("HearingJudge", fields: [judgeId], references: [id])
+  activities CaseActivity[]
+
+  @@index([caseId])
+  @@index([scheduledDateTime])
+  @@index([status, hearingType])
+  @@index([judgeId, scheduledDateTime])
+  @@index([createdAt])
+  @@map("hearings")
+}
+
+model Judgment {
+  id String @id @default(cuid())
+
+  // Judgment details
+  title        String
+  content      String  @db.Text
+  summary      String? @db.Text
+  judgmentType String // RULING, ORDER, DECREE, etc.
+
+  // Legal elements
+  citedCases       Json? // Array of cited cases
+  citedLegislation Json? // Array of cited laws
+  legalPrinciples  Json? // Key legal principles applied
+
+  // Status and workflow
+  status  String @default("DRAFT") // DRAFT, REVIEW, FINAL, DELIVERED
+  version Int    @default(1)
+
+  // Template and AI assistance
+  templateUsed String? // Template ID used
+  aiGenerated  Boolean @default(false)
+  aiConfidence Float? // AI generation confidence
+
+  // Digital signature
+  digitalSignature String? // Cryptographic signature
+  signedAt         DateTime?
+  signedBy         String? // Judge who signed
+
+  // Delivery tracking
+  deliveredAt    DateTime?
+  deliveryMethod String? // EMAIL, PHYSICAL, ELECTRONIC
+  deliveryStatus String? // PENDING, DELIVERED, ACKNOWLEDGED
+
+  // Case relationship
+  caseId String @unique
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+
+  // Relationships
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([judgmentType])
+  @@index([createdAt])
+  @@index([deliveredAt])
+  @@map("judgments")
+}
+
+model LegalReference {
+  id String @id @default(cuid())
+
+  // Reference details
+  citationText String // e.g., "[2019] eKLR", "Civil Appeal No. 17 of 2019"
+  kenyaLawUrl  String    @db.Text // Direct link to Kenya Law
+  caseName     String    @db.Text
+  court        String // Supreme Court, Court of Appeal, High Court, etc.
+  decidedDate  DateTime?
+  judges       Json? // Array of judge names
+  parties      Json? // Parties involved in the referenced case
+
+  // Content and analysis
+  summary         String? @db.Text // AI-generated summary
+  keyPrinciples   Json? // Key legal principles from the case
+  relevanceScore  Float? // AI-calculated relevance (0-1)
+  matchedConcepts Json? // Legal concepts that match with current case
+
+  // Case relationship
+  caseId String
+
+  // Source tracking
+  sourceDocumentId String? // Document where this citation was found
+  pageNumber       Int? // Page number in source document
+  paragraph        String? @db.Text // Context paragraph where citation appears
+
+  // Metadata
+  caseType           String? // Criminal, Civil, Constitutional, etc.
+  outcome            String? // Allowed, Dismissed, etc.
+  isBindingPrecedent Boolean @default(false)
+  courtHierarchy     Int? // 1=Supreme, 2=Appeal, 3=High, 4=Lower
+  autoGenerated      Boolean @default(false) // True for auto-research results
+
+  // Caching
+  cachedAt    DateTime  @default(now())
+  cacheExpiry DateTime? // When to refresh from Kenya Law
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+
+  // Relationships
+  case           Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  sourceDocument Document? @relation(fields: [sourceDocumentId], references: [id])
+  creator        User?     @relation(fields: [createdBy], references: [id])
+
+  @@index([caseId])
+  @@index([citationText])
+  @@index([court])
+  @@index([decidedDate])
+  @@index([relevanceScore])
+  @@index([createdAt])
+  @@map("legal_references")
+}
+
+model ResearchSession {
+  id String @id @default(cuid())
+
+  // Session details
+  sessionType String // CITATION_SEARCH, PRECEDENT_ANALYSIS, SIMILAR_CASES
+  status      String @default("ACTIVE") // ACTIVE, COMPLETED, FAILED
+
+  // Search parameters
+  searchQuery    String  @db.Text
+  searchFilters  Json? // Courts, date range, case types, etc.
+  searchStrategy String? // EXACT_MATCH, SEMANTIC, HYBRID
+
+  // Results
+  searchResults   Json? // Array of search results with scores
+  resultsCount    Int   @default(0)
+  selectedResults Json? // Results selected by user for further review
+
+  // AI Analysis
+  aiModel        String? // Model used for search
+  aiPrompt       String? @db.Text // Actual prompt sent to AI
+  aiResponse     Json? // Full AI response
+  processingTime Int? // Time in milliseconds
+
+  // User interaction
+  userFeedback    String? // HELPFUL, NOT_HELPFUL, PARTIAL
+  userNotes       String? @db.Text
+  refinementQuery String? @db.Text // Follow-up search query
+
+  // Relationships
+  caseId String
+  userId String
+
+  // Timestamps
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  // Relationships
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([caseId])
+  @@index([userId])
+  @@index([sessionType])
+  @@index([status])
+  @@index([startedAt])
+  @@map("research_sessions")
+}
+
+model ChatSession {
+  id String @id @default(cuid())
+
+  // Session context
+  caseId String
+  userId String
+  title  String? // User-defined or auto-generated session title
+
+  // Chat data
+  messages    Json // Array of messages with roles, content, timestamps
+  lastContext Json? // Last retrieved context for efficiency and follow-ups
+
+  // Session metadata
+  totalMessages Int @default(0)
+  tokensUsed    Int @default(0)
+
+  // Status tracking
+  isActive Boolean @default(true)
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, userId])
+  @@index([userId, updatedAt])
+  @@index([isActive, updatedAt])
+  @@map("chat_sessions")
+}
+
+model Thread {
+  id String @id @default(cuid())
+
+  // OpenAI thread information
+  openaiThreadId String @unique // OpenAI's thread ID
+
+  // Case association
+  caseId String
+  userId String // User who created the thread
+
+  // Thread metadata
+  metadata Json? // OpenAI thread metadata
+
+  // Thread status
+  status     String  @default("active") // active, archived, deleted
+  isArchived Boolean @default(false)
+
+  // Message counts and statistics
+  messageCount   Int       @default(0)
+  lastMessageAt  DateTime?
+  lastActivityAt DateTime  @default(now())
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+
+  // Relationships
+  case    Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  creator User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([openaiThreadId])
+  @@index([caseId])
+  @@index([userId])
+  @@index([status])
+  @@index([lastActivityAt])
+  @@map("threads")
+}
+
+model ConversationUsage {
+  id String @id @default(cuid())
+
+  // Usage context
+  caseId   String
+  userId   String
+  threadId String // Internal thread ID
+  runId    String // OpenAI run ID
+
+  // Usage metrics
+  model         String // OpenAI model used (gpt-4-turbo-preview, etc.)
+  tokensUsed    Int // Total tokens consumed
+  estimatedCost Decimal @db.Decimal(10, 4) // Estimated cost in USD
+
+  // Performance metrics
+  responseTime Int // Response time in milliseconds
+
+  // Timestamps
+  timestamp DateTime @default(now())
+
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  thread Thread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  case   Case    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, timestamp])
+  @@index([userId, timestamp])
+  @@index([threadId])
+  @@index([timestamp])
+  @@index([model, timestamp])
+  @@map("conversation_usage")
+}
+
+// Placeholder models for future implementation
+// These will be fully implemented in subsequent migrations
+
+model DocumentTemplate {
+  id String @id @default(cuid())
+  
+  name        String
+  description String? @db.Text
+  category    String
+  content     String @db.Text // Template content with placeholders
+  
+  isActive    Boolean @default(true)
+  version     Int     @default(1)
+  
+  // Template metadata
+  variables   Json? // Array of template variables
+  tags        Json? // Tags for organization
+  
+  // Usage tracking
+  usageCount  Int @default(0)
+  lastUsedAt  DateTime?
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+  
+  // Relationships
+  creator   User? @relation
+  modifier  User? @relation
+  
+  @@index([category])
+  @@index([isActive])
+  @@index([createdAt])
+  @@map("document_templates")
+}
+
+model GeneratedDocument {
+  id String @id @default(cuid())
+  
+  title       String
+  content     String @db.Text
+  documentType String
+  
+  // Generation metadata
+  templateId  String?
+  aiGenerated Boolean @default(false)
+  aiModel     String?
+  aiConfidence Float?
+  
+  // Document status
+  status      String @default("DRAFT") // DRAFT, REVIEW, APPROVED, REJECTED, PUBLISHED
+  version     Int    @default(1)
+  
+  // Review workflow
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  reviewNotes String? @db.Text
+  
+  approvedBy  String?
+  approvedAt  DateTime?
+  
+  rejectedBy  String?
+  rejectedAt  DateTime?
+  rejectReason String? @db.Text
+  
+  publishedBy String?
+  publishedAt DateTime?
+  
+  // Case association
+  caseId String?
+  
+  // Storage
+  fileUrl   String?
+  fileHash  String?
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+  
+  // Relationships
+  template   DocumentTemplate? @relation(fields: [templateId], references: [id])
+  case       Case?            @relation(fields: [caseId], references: [id])
+  creator    User?            @relation
+  reviewer   User?            @relation
+  approver   User?            @relation
+  rejector   User?            @relation
+  publisher User?            @relation
+  
+  @@index([status])
+  @@index([documentType])
+  @@index([caseId])
+  @@index([createdAt])
+  @@map("generated_documents")
+}
+
+model WorkflowTrigger {
+  id String @id @default(cuid())
+  
+  name        String
+  description String? @db.Text
+  eventType   String // CASE_CREATED, DOCUMENT_UPLOADED, HEARING_SCHEDULED, etc.
+  
+  // Trigger conditions
+  conditions  Json? // Conditions for trigger activation
+  
+  // Actions to execute
+  actions     Json? // Array of actions to perform
+  
+  // Trigger status
+  isActive    Boolean @default(true)
+  
+  // Execution tracking
+  executionCount Int @default(0)
+  lastExecutedAt DateTime?
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+  
+  // Relationships
+  creator  User? @relation
+  modifier User? @relation
+  
+  @@index([eventType])
+  @@index([isActive])
+  @@map("workflow_triggers")
+}
+
+model DocumentGenerationQueue {
+  id String @id @default(cuid())
+  
+  // Generation request
+  templateId String?
+  caseId     String?
+  variables  Json? // Variables for template generation
+  
+  // Generation metadata
+  priority   String @default("NORMAL") // HIGH, NORMAL, LOW
+  status     String @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED
+  
+  // Processing details
+  startedAt    DateTime?
+  completedAt  DateTime?
+  processingTime Int? // in seconds
+  
+  // Error handling
+  error       String? @db.Text
+  retryCount  Int    @default(0)
+  maxRetries  Int    @default(3)
+  
+  // Result
+  documentId  String? // ID of generated document
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  
+  // Relationships
+  template DocumentTemplate? @relation(fields: [templateId], references: [id])
+  case     Case?            @relation(fields: [caseId], references: [id])
+  creator  User?            @relation
+  
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
+  @@map("document_generation_queue")
+}
+
+// Placeholder for additional models that will be implemented
+// in future migrations based on the full schema
+
+model PublicUser {
+  id String @id @default(cuid())
+  
+  email    String @unique
+  fullName String
+  mobile   String? @unique
+  
+  // Profile information
+  profileImage String?
+  preferences  Json?
+  
+  // Account status
+  isActive     Boolean @default(true)
+  emailVerified Boolean @default(false)
+  mobileVerified Boolean @default(false)
+  
+  // Linked advocate (for consultation bookings)
+  linkedAdvocateId String?
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  linkedAdvocate User? @relation("PublicToAdvocate", fields: [linkedAdvocateId], references: [id])
+  
+  @@index([email])
+  @@index([isActive])
+  @@map("public_users")
+}
+
+model Consultation {
+  id String @id @default(cuid())
+  
+  // Consultation details
+  title       String
+  description String? @db.Text
+  category    String // Legal category
+  
+  // Consultation type
+  consultationType String // VIDEO, PHONE, IN_PERSON, CHAT
+  
+  // Status
+  status String @default("REQUESTED") // REQUESTED, ACCEPTED, SCHEDULED, COMPLETED, CANCELLED
+  
+  // Parties
+  publicUserId String
+  advocateId   String?
+  
+  // Scheduling
+  requestedDateTime DateTime?
+  scheduledDateTime DateTime?
+  duration          Int? // Duration in minutes
+  
+  // Meeting details
+  meetingLink String? // Video conference link
+  meetingRoom String? // Physical room
+  
+  // Financial
+  feeAmount Decimal? @db.Decimal(10, 2)
+  currency   String   @default("KES")
+  paymentStatus String? @default("PENDING") // PENDING, PAID, REFUNDED
+  
+  // Case association
+  caseId String?
+  
+  // Notes and outcome
+  notes     String? @db.Text
+  outcome   String? @db.Text
+  followUpRequired Boolean @default(false)
+  followUpNotes    String? @db.Text
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  publicUser PublicUser @relation(fields: [publicUserId], references: [id])
+  advocate   User?      @relation("ConsultationAdvocate", fields: [advocateId], references: [id])
+  case       Case?      @relation("ConsultationCase", fields: [caseId], references: [id])
+  
+  @@index([publicUserId])
+  @@index([advocateId])
+  @@index([status])
+  @@index([scheduledDateTime])
+  @@map("consultations")
+}
+
+model GeneratedPublicDocument {
+  id String @id @default(cuid())
+  
+  title       String
+  content     String @db.Text
+  documentType String
+  
+  // Generation metadata
+  aiGenerated Boolean @default(false)
+  aiModel     String?
+  
+  // Document status
+  status      String @default("DRAFT") // DRAFT, PUBLISHED, ARCHIVED
+  
+  // Public access
+  isPublic    Boolean @default(true)
+  accessCode  String? // Optional access code for restricted access
+  
+  // Usage tracking
+  downloadCount Int @default(0)
+  lastDownloadedAt DateTime?
+  
+  // Review workflow
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  reviewNotes String? @db.Text
+  
+  // Storage
+  fileUrl   String?
+  fileHash  String?
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  
+  // Relationships
+  reviewer User? @relation("PublicDocReviewer", fields: [reviewedBy], references: [id])
+  
+  @@index([status])
+  @@index([documentType])
+  @@index([isPublic])
+  @@index([createdAt])
+  @@map("generated_public_documents")
+}
+
+model LawyerAvailability {
+  id String @id @default(cuid())
+  
+  // Lawyer association
+  lawyerId String @unique
+  
+  // Availability settings
+  isAvailableForConsultations Boolean @default(true)
+  consultationTypes          Json? // Array of consultation types offered
+  
+  // Schedule
+  workingHours Json? // Working hours configuration
+  timezone     String? // Lawyer's timezone
+  
+  // Consultation settings
+  consultationFee Decimal? @db.Decimal(10, 2)
+  consultationCurrency String @default("KES")
+  advanceNoticeHours  Int @default(24) // Hours of advance notice required
+  
+  // Calendar integration
+  calendarConnected Boolean @default(false)
+  calendarProvider  String? // GOOGLE, OUTLOOK, etc.
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  lawyer User @relation("LawyerAvailability", fields: [lawyerId], references: [id])
+  
+  @@map("lawyer_availability")
+}
+
+model ConsultationBooking {
+  id String @id @default(cuid())
+  
+  // Booking details
+  consultationId String
+  publicUserId   String
+  advocateId     String
+  
+  // Scheduling
+  requestedSlot DateTime
+  duration       Int // Duration in minutes
+  status         String @default("REQUESTED") // REQUESTED, CONFIRMED, CANCELLED, COMPLETED
+  
+  // Meeting details
+  meetingType   String // VIDEO, PHONE, IN_PERSON
+  meetingLink   String?
+  meetingRoom   String?
+  
+  // Payment
+  feeAmount     Decimal @db.Decimal(10, 2)
+  currency      String   @default("KES")
+  paymentStatus String   @default("PENDING") // PENDING, PAID, REFUNDED
+  
+  // Notes
+  publicNotes   String? @db.Text // Notes from public user
+  advocateNotes String? @db.Text // Notes from advocate
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  consultation Consultation @relation(fields: [consultationId], references: [id])
+  publicUser   PublicUser   @relation("ConsultationBookings", fields: [publicUserId], references: [id])
+  advocate     User         @relation("ConsultationBookings", fields: [advocateId], references: [id])
+  
+  @@index([consultationId])
+  @@index([publicUserId])
+  @@index([advocateId])
+  @@index([requestedSlot])
+  @@index([status])
+  @@map("consultation_bookings")
+}
+
+// Additional placeholder models for the remaining schema
+// These will be fully implemented in subsequent phases
+
+model MeetingTranscript {
+  id String @id @default(cuid())
+  
+  hearingId String @unique
+  caseId    String
+  
+  // Recall.ai identifiers
+  recallBotId        String?
+  recallRecordingId  String?
+  recallTranscriptId String? @unique
+  
+  // Transcript content
+  fullTranscript      String  @db.Text
+  rawTranscriptJson   Json?
+  formattedTranscript String? @db.Text
+  vttTranscript       String? @db.Text
+  
+  // Metadata
+  participantCount Int    @default(0)
+  wordCount        Int?
+  duration         Int? // Duration in seconds
+  language         String @default("en")
+  confidenceScore  Float?
+  
+  // AI Analysis
+  summary     String? @db.Text
+  keyPoints   Json?
+  actionItems Json?
+  topics      Json?
+  sentiment   String?
+  
+  // Processing status
+  processingStatus ProcessingStatus @default(PENDING)
+  processingError  String?          @db.Text
+  
+  // Timestamps
+  transcriptDownloadedAt DateTime?
+  processedAt            DateTime?
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  
+  // Relationships
+  hearing  Hearing   @relation(fields: [hearingId], references: [id], onDelete: Cascade)
+  case     Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  
+  @@index([hearingId])
+  @@index([caseId])
+  @@index([processingStatus])
+  @@map("meeting_transcripts")
+}
+
+model ServiceRecord {
+  id String @id @default(cuid())
+  
+  caseId String
+  documentId String
+  
+  // Service details
+  serviceType String // AFFIDAVIT_OF_SERVICE, SUBSTITUTED_SERVICE, etc.
+  serviceDate DateTime
+  
+  // Service method
+  serviceMethod String // PERSONAL, REGISTERED_POST, EMAIL, etc.
+  
+  // Parties involved
+  servedParty String // Name of party served
+  servedBy    String // Who performed the service
+  
+  // Service outcome
+  serviceStatus String @default("PENDING") // PENDING, COMPLETED, FAILED
+  serviceNotes String? @db.Text
+  
+  // Affidavit details
+  affidavitDocumentId String? // Link to affidavit document
+  affidavitDate        DateTime?
+  affidavitCommissioner String?
+  
+  // Proof of service
+  proofOfService Json? // Evidence of successful service
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  
+  // Relationships
+  case     Case     @relation(fields: [caseId], references: [id])
+  document Document @relation(fields: [documentId], references: [id])
+  
+  @@index([caseId])
+  @@index([serviceType])
+  @@index([serviceDate])
+  @@map("service_records")
+}
+
+model ResponseDeadline {
+  id String @id @default(cuid())
+  
+  caseId String
+  documentId String? // Document that triggered the deadline
+  
+  // Deadline details
+  deadlineType String // DEFENCE, REPLY, OBJECTION, etc.
+  deadlineDate DateTime
+  
+  // Response details
+  responseDocumentId String? // Document filed in response
+  responseDate       DateTime?
+  
+  // Status
+  status String @default("PENDING") // PENDING, FILED, OVERDUE, EXTENDED
+  
+  // Extension details
+  originalDeadline DateTime?
+  extensionReason  String? @db.Text
+  extendedBy       String? // Who granted extension
+  
+  // Compliance tracking
+  daysRemaining Int? // Calculated days remaining
+  isOverdue     Boolean @default(false)
+  
+  // Notifications
+  reminderSent     Boolean @default(false)
+  reminderSentAt   DateTime?
+  finalNoticeSent  Boolean @default(false)
+  finalNoticeSentAt DateTime?
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  case     Case     @relation(fields: [caseId], references: [id])
+  document Document? @relation("ResponseDocument", fields: [documentId], references: [id])
+  
+  @@index([caseId])
+  @@index([deadlineDate])
+  @@index([status])
+  @@map("response_deadlines")
+}
+
+model CaseExtraction {
+  id String @id @default(cuid())
+  
+  caseId String
+  
+  // Extraction details
+  extractionType String // PARTIES, DATES, AMOUNTS, LEGAL_ISSUES, etc.
+  extractedData Json? // The extracted data
+  
+  // Extraction metadata
+  sourceDocumentId String? // Document used for extraction
+  extractionMethod String? // AI, MANUAL, HYBRID
+  confidenceScore  Float? // Confidence in extraction accuracy
+  
+  // Verification
+  isVerified     Boolean @default(false)
+  verifiedBy     String?
+  verifiedAt     DateTime?
+  verificationNotes String? @db.Text
+  
+  // Status
+  status String @default("PENDING") // PENDING, COMPLETED, FAILED, VERIFIED
+  
+  // AI processing details
+  aiModel      String?
+  aiPrompt     String? @db.Text
+  processingTime Int? // in milliseconds
+  
+  // Cases created from this extraction
+  createdCaseId String? // If this extraction led to case creation
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  case           Case     @relation(fields: [caseId], references: [id])
+  sourceDocument Document? @relation(fields: [sourceDocumentId], references: [id])
+  createdCase    Case?    @relation("CreatedFromExtraction", fields: [createdCaseId], references: [id])
+  
+  @@index([caseId])
+  @@index([extractionType])
+  @@index([status])
+  @@map("case_extractions")
+}
+
+model PreliminaryObjection {
+  id String @id @default(cuid())
+  
+  caseId String
+  
+  // Objection details
+  objectionType String // JURISDICTION, LIMITATION, PROCEDURE, etc.
+  grounds       String? @db.Text // Legal grounds for objection
+  
+  // Supporting documents
+  objectionAffidavitId String? // Affidavit supporting objection
+  objectionRulingId   String? // Ruling on objection
+  
+  // Status and timeline
+  status String @default("FILED") // FILED, HEARING_SCHEDULED, UNDER_CONSIDERATION, UPHELD, DISMISSED
+  
+  // Hearing details
+  hearingDate DateTime?
+  hearingNotes String? @db.Text
+  
+  // Ruling
+  rulingDate  DateTime?
+  rulingJudge String?
+  ruling      String? @db.Text // The actual ruling
+  rulingReason String? @db.Text // Reasons for ruling
+  
+  // Consequences
+  caseTerminated Boolean @default(false)
+  costsAwarded  Boolean @default(false)
+  costsAmount   Decimal? @db.Decimal(10, 2)
+  
+  // Appeal
+  appealFiled Boolean @default(false)
+  appealDate  DateTime?
+  appealStatus String?
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  case               Case     @relation(fields: [caseId], references: [id])
+  objectionAffidavit Document? @relation("ObjectionAffidavit", fields: [objectionAffidavitId], references: [id])
+  objectionRuling   Document? @relation("ObjectionRuling", fields: [objectionRulingId], references: [id])
+  
+  @@index([caseId])
+  @@index([status])
+  @@index([objectionType])
+  @@map("preliminary_objections")
+}
+
+model UrgencyApplication {
+  id String @id @default(cuid())
+  
+  caseId String
+  
+  // Application details
+  applicationType String // CERTIFICATE_OF_URGENCY, EXPEDITED_HEARING, etc.
+  urgencyReasons String? @db.Text // Reasons for urgency
+  
+  // Supporting documents
+  urgencyAffidavitId String? // Affidavit supporting urgency
+  
+  // Status and timeline
+  status String @default("FILED") // FILED, UNDER_REVIEW, GRANTED, DENIED
+  
+  // Review details
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  reviewNotes  String? @db.Text
+  
+  // Grant details
+  grantedAt    DateTime?
+  grantedBy    String?
+  grantConditions String? @db.Text // Conditions attached to grant
+  
+  // Hearing details
+  expeditedHearingDate DateTime?
+  expeditedHearingNotes String? @db.Text
+  
+  // Audit fields
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  case             Case     @relation(fields: [caseId], references: [id])
+  urgencyAffidavit Document? @relation("UrgencyAffidavit", fields: [urgencyAffidavitId], references: [id])
+  
+  @@index([caseId])
+  @@index([status])
+  @@index([applicationType])
+  @@map("urgency_applications")
+}

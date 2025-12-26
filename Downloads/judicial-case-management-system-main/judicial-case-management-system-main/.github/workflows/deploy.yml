@@ -1,0 +1,68 @@
+# name: Deploy to DigitalOcean
+
+# on:
+#   push:
+#     branches: [ main ]
+#   workflow_dispatch:
+
+# jobs:
+#   deploy:
+#     runs-on: ubuntu-latest
+    
+#     steps:
+#     - name: Checkout code
+#       uses: actions/checkout@v4
+      
+#     - name: Setup Node.js
+#       uses: actions/setup-node@v4
+#       with:
+#         node-version: '20'
+#         cache: 'yarn'
+        
+#     - name: Install dependencies
+#       run: yarn install --frozen-lockfile
+      
+#     # - name: Run tests
+#     #   run: yarn test
+      
+#     # - name: Run linting
+#     #   run: yarn lint
+      
+#     - name: Build application
+#       run: yarn build
+      
+#     - name: Deploy to server
+#       uses: appleboy/ssh-action@v1.0.3
+#       with:
+#         host: ${{ secrets.HOST }}
+#         username: ${{ secrets.USERNAME }}
+#         key: ${{ secrets.SSH_PRIVATE_KEY }}
+#         port: ${{ secrets.PORT }}
+#         script: |
+#           cd /home/deploy/judicial-case-management-system
+
+#           # Pull latest changes
+#           git pull origin main
+          
+#           # Install all dependencies (needed for build)
+#           yarn install --frozen-lockfile
+          
+#           # Generate Prisma client
+#           yarn prisma generate
+          
+#           # Run database migrations
+#           yarn prisma migrate deploy
+          
+#           # Build application
+#           yarn build
+          
+#           # Clean up dev dependencies after build
+#           yarn install --production --frozen-lockfile
+          
+#           # Restart PM2 application
+#           pm2 restart judicial-cms || pm2 start ecosystem.config.js
+          
+#           # Check PM2 status
+#           pm2 status
+          
+#           echo "Deployment completed successfully!"
