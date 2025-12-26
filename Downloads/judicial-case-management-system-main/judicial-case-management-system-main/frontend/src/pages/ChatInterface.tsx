@@ -33,7 +33,7 @@ interface ChatSession {
   caseData: CaseData;
 }
 
-type RightPanelView = 'case' | 'lawyers' | 'documents';
+type RightPanelView = 'summary' | 'lawyers' | 'documents';
 
 interface ServiceType {
   id: string;
@@ -87,7 +87,7 @@ const ChatInterface: React.FC = () => {
   ]);
   const [activeChatId, setActiveChatId] = useState<string>('1');
   const [inputValue, setInputValue] = useState('');
-  const [rightPanelView, setRightPanelView] = useState<RightPanelView>('case');
+  const [rightPanelView, setRightPanelView] = useState<RightPanelView>('summary');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
@@ -189,7 +189,7 @@ const ChatInterface: React.FC = () => {
     };
     setChatSessions(prev => [newChat, ...prev]);
     setActiveChatId(newChatId);
-    setRightPanelView('case');
+    setRightPanelView('summary');
   };
 
   const handleSendMessage = async () => {
@@ -811,14 +811,24 @@ const ChatInterface: React.FC = () => {
           <div className="border-b border-gray-200 px-6 py-3">
             <div className="flex space-x-4">
               <button
-                onClick={() => setRightPanelView('case')}
+                onClick={() => setRightPanelView('summary')}
                 className={`px-4 py-2 text-sm font-medium rounded-lg ${
-                  rightPanelView === 'case'
+                  rightPanelView === 'summary'
                     ? 'bg-primary-100 text-primary-700'
                     : 'text-gray-600 hover:text-gray-900'
                 }`}
               >
-                Case Documents
+                Summary
+              </button>
+              <button
+                onClick={() => setRightPanelView('documents')}
+                className={`px-4 py-2 text-sm font-medium rounded-lg ${
+                  rightPanelView === 'documents'
+                    ? 'bg-primary-100 text-primary-700'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Documents
               </button>
               <button
                 onClick={() => setRightPanelView('lawyers')}
@@ -830,25 +840,15 @@ const ChatInterface: React.FC = () => {
               >
                 Lawyers
               </button>
-              <button
-                onClick={() => setRightPanelView('documents')}
-                className={`px-4 py-2 text-sm font-medium rounded-lg ${
-                  rightPanelView === 'documents'
-                    ? 'bg-primary-100 text-primary-700'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Case Summary
-              </button>
             </div>
           </div>
 
           {/* Panel Content */}
           <div className="flex-1 overflow-y-auto p-6">
-            {rightPanelView === 'case' && activeChat && (
+            {rightPanelView === 'summary' && activeChat && (
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Case Progress</h3>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Progress</h3>
                   <div className="bg-gray-100 rounded-lg p-4">
                     <div className="flex justify-between text-sm text-gray-600 mb-2">
                       <span>{activeChat.caseData.status}</span>
@@ -857,6 +857,9 @@ const ChatInterface: React.FC = () => {
                     <div className="w-full bg-gray-300 rounded-full h-2">
                       <div className="bg-primary-600 h-2 rounded-full" style={{ width: `${activeChat.caseData.progress}%` }}></div>
                     </div>
+                    <p className="text-xs text-gray-500 mt-3">
+                      Tracks your document generation and case building progress
+                    </p>
                   </div>
                 </div>
 
@@ -975,12 +978,63 @@ const ChatInterface: React.FC = () => {
               </div>
             )}
 
-            {rightPanelView === 'documents' && (
+            {rightPanelView === 'documents' && activeChat && (
               <div className="space-y-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Case Summary</h3>
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-600">Start chatting with the AI to build your case summary</p>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-gray-900">All Documents</h3>
+                  <button className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium">
+                    + Upload Document
+                  </button>
                 </div>
+                
+                {activeChat.caseData.documents.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-4">
+                    {activeChat.caseData.documents.map((doc) => (
+                      <div key={doc.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center space-x-4">
+                            <div className="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center">
+                              <svg className="w-6 h-6 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                              </svg>
+                            </div>
+                            <div className="flex-1">
+                              <h4 className="font-semibold text-gray-900">{doc.name}</h4>
+                              <p className="text-sm text-gray-600">{doc.type}</p>
+                              <p className="text-xs text-gray-500 mt-1">
+                                Uploaded {doc.uploadedAt.toLocaleDateString()}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex space-x-2">
+                            <button className="px-3 py-1 text-sm text-primary-600 hover:bg-primary-50 rounded">
+                              View
+                            </button>
+                            <button className="px-3 py-1 text-sm text-gray-600 hover:bg-gray-50 rounded">
+                              Download
+                            </button>
+                            <button className="px-3 py-1 text-sm text-red-600 hover:bg-red-50 rounded">
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-16 bg-gray-50 rounded-lg">
+                    <svg className="w-20 h-20 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <h4 className="text-lg font-medium text-gray-900 mb-2">No documents yet</h4>
+                    <p className="text-sm text-gray-600 mb-4">
+                      Upload documents for your case, contracts, or legal needs
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      Supported: PDF, DOCX, Images, and more
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </div>
