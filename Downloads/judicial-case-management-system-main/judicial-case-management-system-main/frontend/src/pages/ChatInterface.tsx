@@ -41,6 +41,7 @@ interface ServiceType {
   icon: string;
   requiresMeeting: boolean;
   turnaroundDays?: number[];
+  isHybrid?: boolean; // Requires both turnaround time AND meeting
 }
 
 interface BookingState {
@@ -250,10 +251,19 @@ const ChatInterface: React.FC = () => {
     },
     { 
       id: 'document-review', 
-      name: 'Document Review', 
+      name: 'Document Review Only', 
       description: 'Lawyer reviews your documents and provides written feedback', 
       icon: '📄',
       requiresMeeting: false,
+      turnaroundDays: [1, 2, 3, 5, 7]
+    },
+    { 
+      id: 'review-consultation', 
+      name: 'Document Review + Consultation', 
+      description: 'Lawyer reviews documents first, then explains findings in a meeting', 
+      icon: '📋',
+      requiresMeeting: true,
+      isHybrid: true,
       turnaroundDays: [1, 2, 3, 5, 7]
     },
     { 
@@ -334,7 +344,7 @@ const ChatInterface: React.FC = () => {
     if (bookingState.step === 'select-chat') {
       setBookingState(prev => ({ ...prev, step: 'select-service' }));
     } else if (bookingState.step === 'select-service') {
-      // If service requires meeting, go to availability, otherwise skip to confirm
+      // If service requires meeting (including hybrid), go to availability, otherwise skip to confirm
       if (bookingState.selectedService?.requiresMeeting) {
         setBookingState(prev => ({ ...prev, step: 'select-availability' }));
       } else {
@@ -376,7 +386,9 @@ const ChatInterface: React.FC = () => {
     // Here you would send the booking to the backend
     const bookingDetails = `Booking confirmed!\nLawyer: ${bookingState.lawyerName}\nChats shared: ${bookingState.selectedChatIds.length}\nService: ${bookingState.selectedService?.name}`;
     
-    if (bookingState.selectedService?.requiresMeeting) {
+    if (bookingState.selectedService?.isHybrid) {
+      alert(`${bookingDetails}\n\nStep 1: Document Review\nTurnaround Time: ${bookingState.selectedTurnaroundDays} day(s)\nThe lawyer will review your documents first.\n\nStep 2: Consultation Meeting\nMeeting Time: ${bookingState.selectedTimeSlot}\nThe lawyer will explain the findings to you.\n\nYou'll receive notifications for both steps.`);
+    } else if (bookingState.selectedService?.requiresMeeting) {
       alert(`${bookingDetails}\nMeeting Time: ${bookingState.selectedTimeSlot}`);
     } else {
       alert(`${bookingDetails}\nTurnaround Time: ${bookingState.selectedTurnaroundDays} day(s)\n\nThe lawyer will be notified and reminded to complete your request within the specified timeframe.`);
@@ -877,11 +889,15 @@ const ChatInterface: React.FC = () => {
                             <div className="flex-1">
                               <div className="flex items-center space-x-2">
                                 <h4 className="font-semibold text-gray-900">{service.name}</h4>
-                                {!service.requiresMeeting && (
+                                {service.isHybrid ? (
+                                  <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs rounded-full">
+                                    Review + Meeting
+                                  </span>
+                                ) : !service.requiresMeeting ? (
                                   <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded-full">
                                     No meeting required
                                   </span>
-                                )}
+                                ) : null}
                               </div>
                               <p className="text-sm text-gray-600 mt-1">{service.description}</p>
                             </div>
@@ -893,11 +909,17 @@ const ChatInterface: React.FC = () => {
                           </div>
                         </button>
 
-                        {/* Show turnaround time selection if this service is selected and doesn't require meeting */}
-                        {bookingState.selectedService?.id === service.id && !service.requiresMeeting && service.turnaroundDays && (
+                        {/* Show turnaround time selection for async services OR hybrid services */}
+                        {bookingState.selectedService?.id === service.id && (service.isHybrid || !service.requiresMeeting) && service.turnaroundDays && (
                           <div className="mt-3 ml-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-                            <h5 className="text-sm font-semibold text-gray-900 mb-2">Select Turnaround Time</h5>
-                            <p className="text-xs text-gray-600 mb-3">How quickly do you need this completed?</p>
+                            <h5 className="text-sm font-semibold text-gray-900 mb-2">
+                              {service.isHybrid ? 'Select Review Turnaround Time' : 'Select Turnaround Time'}
+                            </h5>
+                            <p className="text-xs text-gray-600 mb-3">
+                              {service.isHybrid 
+                                ? 'How long should the lawyer take to review before the meeting?' 
+                                : 'How quickly do you need this completed?'}
+                            </p>
                             <div className="flex flex-wrap gap-2">
                               {service.turnaroundDays.map((days) => (
                                 <button
@@ -914,7 +936,9 @@ const ChatInterface: React.FC = () => {
                               ))}
                             </div>
                             <p className="text-xs text-gray-500 mt-2">
-                              ⏰ The lawyer will be notified and reminded to complete your request within the selected timeframe.
+                              {service.isHybrid 
+                                ? '📋 The lawyer will review your documents, then meet with you to explain the findings.'
+                                : '⏰ The lawyer will be notified and reminded to complete your request within the selected timeframe.'}
                             </p>
                           </div>
                         )}
@@ -945,7 +969,20 @@ const ChatInterface: React.FC = () => {
                           <p className="text-sm font-medium text-gray-900">{bookingState.selectedService?.name}</p>
                         </div>
 
-                        {bookingState.selectedService?.requiresMeeting ? (
+                        {bookingState.selectedService?.isHybrid ? (
+                          <>
+                            <div>
+                              <p className="text-xs text-gray-500 uppercase">Step 1: Document Review</p>
+                              <p className="text-sm font-medium text-gray-900">{bookingState.selectedTurnaroundDays} {bookingState.selectedTurnaroundDays === 1 ? 'day' : 'days'}</p>
+                              <p className="text-xs text-gray-500 mt-1">Lawyer reviews your documents first</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-500 uppercase">Step 2: Consultation Meeting</p>
+                              <p className="text-sm font-medium text-gray-900">{bookingState.selectedTimeSlot}</p>
+                              <p className="text-xs text-gray-500 mt-1">Lawyer explains findings to you</p>
+                            </div>
+                          </>
+                        ) : bookingState.selectedService?.requiresMeeting ? (
                           <div>
                             <p className="text-xs text-gray-500 uppercase">Meeting Time</p>
                             <p className="text-sm font-medium text-gray-900">{bookingState.selectedTimeSlot}</p>
