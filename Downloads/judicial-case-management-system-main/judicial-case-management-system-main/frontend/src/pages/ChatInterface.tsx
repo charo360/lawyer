@@ -34,14 +34,24 @@ interface ChatSession {
 
 type RightPanelView = 'case' | 'lawyers' | 'documents';
 
+interface ServiceType {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  requiresMeeting: boolean;
+  turnaroundDays?: number[];
+}
+
 interface BookingState {
   isOpen: boolean;
   lawyerId?: string;
   lawyerName?: string;
-  step: 'select-chat' | 'select-availability' | 'select-service' | 'confirm';
+  step: 'select-chat' | 'select-service' | 'select-availability' | 'confirm';
   selectedChatIds: string[];
   selectedTimeSlot?: string;
-  selectedService?: string;
+  selectedService?: ServiceType;
+  selectedTurnaroundDays?: number;
 }
 
 const ChatInterface: React.FC = () => {
@@ -229,6 +239,70 @@ const ChatInterface: React.FC = () => {
     }
   };
 
+  // Available service types
+  const availableServices: ServiceType[] = [
+    { 
+      id: 'live-consultation', 
+      name: 'Live Consultation', 
+      description: 'Real-time video/audio consultation with the lawyer', 
+      icon: '📹',
+      requiresMeeting: true
+    },
+    { 
+      id: 'document-review', 
+      name: 'Document Review', 
+      description: 'Lawyer reviews your documents and provides written feedback', 
+      icon: '📄',
+      requiresMeeting: false,
+      turnaroundDays: [1, 2, 3, 5, 7]
+    },
+    { 
+      id: 'legal-opinion', 
+      name: 'Legal Opinion', 
+      description: 'Written legal opinion on your case', 
+      icon: '⚖️',
+      requiresMeeting: false,
+      turnaroundDays: [2, 3, 5, 7, 10]
+    },
+    { 
+      id: 'contract-drafting', 
+      name: 'Contract Drafting', 
+      description: 'Draft or review legal contracts', 
+      icon: '📝',
+      requiresMeeting: false,
+      turnaroundDays: [3, 5, 7, 10, 14]
+    },
+    { 
+      id: 'court-representation', 
+      name: 'Court Representation', 
+      description: 'Legal representation in court proceedings', 
+      icon: '🏛️',
+      requiresMeeting: true
+    },
+    { 
+      id: 'notary-stamp', 
+      name: 'Notary & Stamp', 
+      description: 'Document notarization and official stamping', 
+      icon: '✅',
+      requiresMeeting: false,
+      turnaroundDays: [1, 2, 3]
+    },
+    { 
+      id: 'mediation', 
+      name: 'Mediation Services', 
+      description: 'Dispute resolution and mediation', 
+      icon: '🤝',
+      requiresMeeting: true
+    },
+    { 
+      id: 'other', 
+      name: 'Other Services', 
+      description: 'Custom legal services - discuss requirements', 
+      icon: '💼',
+      requiresMeeting: true
+    }
+  ];
+
   const openBookingModal = (lawyerId: string, lawyerName: string) => {
     setBookingState({
       isOpen: true,
@@ -257,18 +331,32 @@ const ChatInterface: React.FC = () => {
   };
 
   const nextBookingStep = () => {
-    const steps: BookingState['step'][] = ['select-chat', 'select-availability', 'select-service', 'confirm'];
-    const currentIndex = steps.indexOf(bookingState.step);
-    if (currentIndex < steps.length - 1) {
-      setBookingState(prev => ({ ...prev, step: steps[currentIndex + 1] }));
+    if (bookingState.step === 'select-chat') {
+      setBookingState(prev => ({ ...prev, step: 'select-service' }));
+    } else if (bookingState.step === 'select-service') {
+      // If service requires meeting, go to availability, otherwise skip to confirm
+      if (bookingState.selectedService?.requiresMeeting) {
+        setBookingState(prev => ({ ...prev, step: 'select-availability' }));
+      } else {
+        setBookingState(prev => ({ ...prev, step: 'confirm' }));
+      }
+    } else if (bookingState.step === 'select-availability') {
+      setBookingState(prev => ({ ...prev, step: 'confirm' }));
     }
   };
 
   const previousBookingStep = () => {
-    const steps: BookingState['step'][] = ['select-chat', 'select-availability', 'select-service', 'confirm'];
-    const currentIndex = steps.indexOf(bookingState.step);
-    if (currentIndex > 0) {
-      setBookingState(prev => ({ ...prev, step: steps[currentIndex - 1] }));
+    if (bookingState.step === 'confirm') {
+      // Go back to availability if service requires meeting, otherwise to service selection
+      if (bookingState.selectedService?.requiresMeeting) {
+        setBookingState(prev => ({ ...prev, step: 'select-availability' }));
+      } else {
+        setBookingState(prev => ({ ...prev, step: 'select-service' }));
+      }
+    } else if (bookingState.step === 'select-availability') {
+      setBookingState(prev => ({ ...prev, step: 'select-service' }));
+    } else if (bookingState.step === 'select-service') {
+      setBookingState(prev => ({ ...prev, step: 'select-chat' }));
     }
   };
 
@@ -276,13 +364,23 @@ const ChatInterface: React.FC = () => {
     setBookingState(prev => ({ ...prev, selectedTimeSlot: timeSlot }));
   };
 
-  const selectService = (service: string) => {
-    setBookingState(prev => ({ ...prev, selectedService: service }));
+  const selectService = (service: ServiceType) => {
+    setBookingState(prev => ({ ...prev, selectedService: service, selectedTurnaroundDays: undefined, selectedTimeSlot: undefined }));
+  };
+
+  const selectTurnaroundDays = (days: number) => {
+    setBookingState(prev => ({ ...prev, selectedTurnaroundDays: days }));
   };
 
   const confirmBooking = () => {
     // Here you would send the booking to the backend
-    alert(`Booking confirmed!\nLawyer: ${bookingState.lawyerName}\nChats shared: ${bookingState.selectedChatIds.length}\nTime: ${bookingState.selectedTimeSlot}\nService: ${bookingState.selectedService}`);
+    const bookingDetails = `Booking confirmed!\nLawyer: ${bookingState.lawyerName}\nChats shared: ${bookingState.selectedChatIds.length}\nService: ${bookingState.selectedService?.name}`;
+    
+    if (bookingState.selectedService?.requiresMeeting) {
+      alert(`${bookingDetails}\nMeeting Time: ${bookingState.selectedTimeSlot}`);
+    } else {
+      alert(`${bookingDetails}\nTurnaround Time: ${bookingState.selectedTurnaroundDays} day(s)\n\nThe lawyer will be notified and reminded to complete your request within the specified timeframe.`);
+    }
     closeBookingModal();
   };
 
@@ -757,45 +855,70 @@ const ChatInterface: React.FC = () => {
                 </div>
               )}
 
-              {/* Step 3: Select Service Type */}
+              {/* Step 2: Select Service Type */}
               {bookingState.step === 'select-service' && (
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">Select Service Type</h3>
-                  <p className="text-sm text-gray-600 mb-4">What type of consultation do you need?</p>
+                  <p className="text-sm text-gray-600 mb-4">What type of legal service do you need?</p>
                   
                   <div className="space-y-3">
-                    {[
-                      { id: 'live-consultation', name: 'Live Consultation', description: 'Real-time video/audio consultation with the lawyer', icon: '📹' },
-                      { id: 'document-review', name: 'Document Review', description: 'Lawyer reviews your documents and provides feedback', icon: '📄' },
-                      { id: 'legal-opinion', name: 'Legal Opinion', description: 'Written legal opinion on your case', icon: '⚖️' },
-                      { id: 'contract-drafting', name: 'Contract Drafting', description: 'Draft or review legal contracts', icon: '📝' },
-                      { id: 'court-representation', name: 'Court Representation', description: 'Legal representation in court proceedings', icon: '🏛️' },
-                      { id: 'notary-stamp', name: 'Notary & Stamp', description: 'Document notarization and official stamping', icon: '✅' },
-                      { id: 'mediation', name: 'Mediation Services', description: 'Dispute resolution and mediation', icon: '🤝' },
-                      { id: 'other', name: 'Other Services', description: 'Custom legal services', icon: '💼' }
-                    ].map((service) => (
-                      <button
-                        key={service.id}
-                        onClick={() => selectService(service.name)}
-                        className={`w-full text-left px-4 py-4 rounded-lg border-2 transition-all ${
-                          bookingState.selectedService === service.name
-                            ? 'border-primary-600 bg-primary-50'
-                            : 'border-gray-200 hover:border-gray-300'
-                        }`}
-                      >
-                        <div className="flex items-start space-x-3">
-                          <span className="text-2xl">{service.icon}</span>
-                          <div className="flex-1">
-                            <h4 className="font-semibold text-gray-900">{service.name}</h4>
-                            <p className="text-sm text-gray-600 mt-1">{service.description}</p>
+                    {availableServices.map((service) => (
+                      <div key={service.id}>
+                        <button
+                          onClick={() => selectService(service)}
+                          className={`w-full text-left px-4 py-4 rounded-lg border-2 transition-all ${
+                            bookingState.selectedService?.id === service.id
+                              ? 'border-primary-600 bg-primary-50'
+                              : 'border-gray-200 hover:border-gray-300'
+                          }`}
+                        >
+                          <div className="flex items-start space-x-3">
+                            <span className="text-2xl">{service.icon}</span>
+                            <div className="flex-1">
+                              <div className="flex items-center space-x-2">
+                                <h4 className="font-semibold text-gray-900">{service.name}</h4>
+                                {!service.requiresMeeting && (
+                                  <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded-full">
+                                    No meeting required
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-sm text-gray-600 mt-1">{service.description}</p>
+                            </div>
+                            {bookingState.selectedService?.id === service.id && (
+                              <svg className="w-6 h-6 text-primary-600" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                              </svg>
+                            )}
                           </div>
-                          {bookingState.selectedService === service.name && (
-                            <svg className="w-6 h-6 text-primary-600" fill="currentColor" viewBox="0 0 20 20">
-                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                            </svg>
-                          )}
-                        </div>
-                      </button>
+                        </button>
+
+                        {/* Show turnaround time selection if this service is selected and doesn't require meeting */}
+                        {bookingState.selectedService?.id === service.id && !service.requiresMeeting && service.turnaroundDays && (
+                          <div className="mt-3 ml-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                            <h5 className="text-sm font-semibold text-gray-900 mb-2">Select Turnaround Time</h5>
+                            <p className="text-xs text-gray-600 mb-3">How quickly do you need this completed?</p>
+                            <div className="flex flex-wrap gap-2">
+                              {service.turnaroundDays.map((days) => (
+                                <button
+                                  key={days}
+                                  onClick={() => selectTurnaroundDays(days)}
+                                  className={`px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all ${
+                                    bookingState.selectedTurnaroundDays === days
+                                      ? 'border-primary-600 bg-primary-50 text-primary-700'
+                                      : 'border-gray-200 hover:border-gray-300'
+                                  }`}
+                                >
+                                  {days} {days === 1 ? 'day' : 'days'}
+                                </button>
+                              ))}
+                            </div>
+                            <p className="text-xs text-gray-500 mt-2">
+                              ⏰ The lawyer will be notified and reminded to complete your request within the selected timeframe.
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -819,13 +942,21 @@ const ChatInterface: React.FC = () => {
 
                         <div>
                           <p className="text-xs text-gray-500 uppercase">Service Type</p>
-                          <p className="text-sm font-medium text-gray-900">{bookingState.selectedService}</p>
+                          <p className="text-sm font-medium text-gray-900">{bookingState.selectedService?.name}</p>
                         </div>
 
-                        <div>
-                          <p className="text-xs text-gray-500 uppercase">Time Slot</p>
-                          <p className="text-sm font-medium text-gray-900">{bookingState.selectedTimeSlot}</p>
-                        </div>
+                        {bookingState.selectedService?.requiresMeeting ? (
+                          <div>
+                            <p className="text-xs text-gray-500 uppercase">Meeting Time</p>
+                            <p className="text-sm font-medium text-gray-900">{bookingState.selectedTimeSlot}</p>
+                          </div>
+                        ) : (
+                          <div>
+                            <p className="text-xs text-gray-500 uppercase">Turnaround Time</p>
+                            <p className="text-sm font-medium text-gray-900">{bookingState.selectedTurnaroundDays} {bookingState.selectedTurnaroundDays === 1 ? 'day' : 'days'}</p>
+                            <p className="text-xs text-gray-500 mt-1">The lawyer will be notified and reminded to complete your request.</p>
+                          </div>
+                        )}
 
                         <div>
                           <p className="text-xs text-gray-500 uppercase">Chats to Share</p>
@@ -875,8 +1006,9 @@ const ChatInterface: React.FC = () => {
                 onClick={bookingState.step === 'confirm' ? confirmBooking : nextBookingStep}
                 disabled={
                   (bookingState.step === 'select-chat' && bookingState.selectedChatIds.length === 0) ||
-                  (bookingState.step === 'select-availability' && !bookingState.selectedTimeSlot) ||
-                  (bookingState.step === 'select-service' && !bookingState.selectedService)
+                  (bookingState.step === 'select-service' && !bookingState.selectedService) ||
+                  (bookingState.step === 'select-service' && !bookingState.selectedService?.requiresMeeting && !bookingState.selectedTurnaroundDays) ||
+                  (bookingState.step === 'select-availability' && !bookingState.selectedTimeSlot)
                 }
                 className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
               >
