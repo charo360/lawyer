@@ -1067,17 +1067,12 @@ Date: _______________            Date: _______________`;
             {rightPanelView === 'summary' && activeChat && (
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Progress</h3>
-                  <div className="bg-gray-100 rounded-lg p-4">
-                    <div className="flex justify-between text-sm text-gray-600 mb-2">
-                      <span>{activeChat.caseData.status}</span>
-                      <span>{activeChat.caseData.progress}%</span>
-                    </div>
-                    <div className="w-full bg-gray-300 rounded-full h-2">
-                      <div className="bg-primary-600 h-2 rounded-full" style={{ width: `${activeChat.caseData.progress}%` }}></div>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-3">
-                      Tracks your document generation and case building progress
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Case Summary</h3>
+                  <div className="bg-gray-50 rounded-lg p-4">
+                    <p className="text-sm text-gray-700 leading-relaxed">
+                      {activeChat.messages.length > 1 
+                        ? "This is a summary of your conversation. The AI has analyzed your case details and uploaded documents to provide relevant legal guidance."
+                        : "Start chatting to build your case summary. Upload documents and describe your legal situation to get personalized assistance."}
                     </p>
                   </div>
                 </div>
@@ -1114,32 +1109,6 @@ Date: _______________            Date: _______________`;
                   )}
                 </div>
 
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Next Steps</h3>
-                  <ul className="space-y-2">
-                    <li className="flex items-center text-sm text-gray-600">
-                      <span className={`w-2 h-2 rounded-full mr-3 ${activeChat.messages.length > 1 ? 'bg-green-500' : 'bg-gray-300'}`}></span>
-                      Tell the AI about your legal issue
-                    </li>
-                    <li className="flex items-center text-sm text-gray-600">
-                      <span className={`w-2 h-2 rounded-full mr-3 ${activeChat.caseData.documents.length > 0 ? 'bg-green-500' : 'bg-gray-300'}`}></span>
-                      Upload relevant documents
-                    </li>
-                    <li className="flex items-center text-sm text-gray-600">
-                      <span className="w-2 h-2 bg-gray-300 rounded-full mr-3"></span>
-                      Review AI-generated documents
-                    </li>
-                  </ul>
-                </div>
-
-                {activeChat.caseData.caseType && (
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Case Type</h3>
-                    <div className="bg-primary-50 border border-primary-200 rounded-lg p-3">
-                      <p className="text-sm font-medium text-primary-900">{activeChat.caseData.caseType}</p>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
