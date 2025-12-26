@@ -9,23 +9,44 @@ interface Message {
   suggestions?: string[];
 }
 
+interface ChatSession {
+  id: string;
+  title: string;
+  lastMessage: string;
+  timestamp: Date;
+  messages: Message[];
+}
+
 type RightPanelView = 'case' | 'lawyers' | 'documents';
 
 const ChatInterface: React.FC = () => {
   const { user, logout } = useAuth();
-  const [messages, setMessages] = useState<Message[]>([
+  const [chatSessions, setChatSessions] = useState<ChatSession[]>([
     {
       id: '1',
-      sender: 'ai',
-      content: "Hi! I'm here to help with your legal matter. What brings you here today?",
+      title: 'New Legal Case',
+      lastMessage: "Hi! I'm here to help with your legal matter...",
       timestamp: new Date(),
-      suggestions: ['Upload a document', 'Connect with a lawyer', 'Tell me about your case']
+      messages: [
+        {
+          id: '1',
+          sender: 'ai',
+          content: "Hi! I'm here to help with your legal matter. What brings you here today?",
+          timestamp: new Date(),
+          suggestions: ['Upload a document', 'Connect with a lawyer', 'Tell me about your case']
+        }
+      ]
     }
   ]);
+  const [activeChatId, setActiveChatId] = useState<string>('1');
   const [inputValue, setInputValue] = useState('');
   const [isAiTyping, setIsAiTyping] = useState(false);
   const [rightPanelView, setRightPanelView] = useState<RightPanelView>('case');
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const activeChat = chatSessions.find(chat => chat.id === activeChatId);
+  const messages = activeChat?.messages || [];
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -35,8 +56,30 @@ const ChatInterface: React.FC = () => {
     scrollToBottom();
   }, [messages]);
 
+  const createNewChat = () => {
+    const newChatId = Date.now().toString();
+    const newChat: ChatSession = {
+      id: newChatId,
+      title: 'New Legal Case',
+      lastMessage: "Hi! I'm here to help with your legal matter...",
+      timestamp: new Date(),
+      messages: [
+        {
+          id: '1',
+          sender: 'ai',
+          content: "Hi! I'm here to help with your legal matter. What brings you here today?",
+          timestamp: new Date(),
+          suggestions: ['Upload a document', 'Connect with a lawyer', 'Tell me about your case']
+        }
+      ]
+    };
+    setChatSessions(prev => [newChat, ...prev]);
+    setActiveChatId(newChatId);
+    setRightPanelView('case');
+  };
+
   const handleSendMessage = async () => {
-    if (!inputValue.trim()) return;
+    if (!inputValue.trim() || !activeChat) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -45,7 +88,20 @@ const ChatInterface: React.FC = () => {
       timestamp: new Date()
     };
 
-    setMessages(prev => [...prev, userMessage]);
+    // Update the active chat with the new message
+    setChatSessions(prev => prev.map(chat => 
+      chat.id === activeChatId 
+        ? {
+            ...chat,
+            messages: [...chat.messages, userMessage],
+            lastMessage: inputValue,
+            timestamp: new Date(),
+            // Update title based on first user message
+            title: chat.messages.length === 1 ? inputValue.slice(0, 50) + (inputValue.length > 50 ? '...' : '') : chat.title
+          }
+        : chat
+    ));
+
     setInputValue('');
     setIsAiTyping(true);
 
@@ -58,9 +114,38 @@ const ChatInterface: React.FC = () => {
         timestamp: new Date(),
         suggestions: ['Upload relevant documents', 'Connect with a lawyer', 'Continue explaining']
       };
-      setMessages(prev => [...prev, aiMessage]);
+      
+      setChatSessions(prev => prev.map(chat => 
+        chat.id === activeChatId 
+          ? {
+              ...chat,
+              messages: [...chat.messages, aiMessage],
+              lastMessage: aiMessage.content,
+              timestamp: new Date()
+            }
+          : chat
+      ));
+      
       setIsAiTyping(false);
     }, 1500);
+  };
+
+  const switchChat = (chatId: string) => {
+    setActiveChatId(chatId);
+  };
+
+  const deleteChat = (chatId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (chatSessions.length === 1) return; // Don't delete the last chat
+    
+    setChatSessions(prev => prev.filter(chat => chat.id !== chatId));
+    
+    if (activeChatId === chatId) {
+      const remainingChats = chatSessions.filter(chat => chat.id !== chatId);
+      if (remainingChats.length > 0) {
+        setActiveChatId(remainingChats[0].id);
+      }
+    }
   };
 
   const handleSuggestionClick = (suggestion: string) => {
@@ -99,10 +184,74 @@ const ChatInterface: React.FC = () => {
         </div>
       </header>
 
-      {/* Split Screen Content */}
+      {/* Main Content with Sidebar */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left Panel - Chat */}
-        <div className="w-1/2 flex flex-col bg-gray-50 border-r border-gray-200">
+        {/* Chat Sidebar */}
+        <div className={`${isSidebarCollapsed ? 'w-16' : 'w-64'} bg-gray-900 text-white flex flex-col transition-all duration-300`}>
+          {/* New Chat Button */}
+          <div className="p-3 border-b border-gray-700">
+            <button
+              onClick={createNewChat}
+              className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              {!isSidebarCollapsed && <span className="font-medium">New Chat</span>}
+            </button>
+          </div>
+
+          {/* Chat History */}
+          <div className="flex-1 overflow-y-auto">
+            {!isSidebarCollapsed && (
+              <div className="p-2 space-y-1">
+                {chatSessions.map((chat) => (
+                  <div
+                    key={chat.id}
+                    onClick={() => switchChat(chat.id)}
+                    className={`group relative px-3 py-3 rounded-lg cursor-pointer transition-colors ${
+                      activeChatId === chat.id
+                        ? 'bg-gray-700'
+                        : 'hover:bg-gray-800'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{chat.title}</p>
+                        <p className="text-xs text-gray-400 truncate mt-1">{chat.lastMessage}</p>
+                      </div>
+                      {chatSessions.length > 1 && (
+                        <button
+                          onClick={(e) => deleteChat(chat.id, e)}
+                          className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <svg className="w-4 h-4 text-gray-400 hover:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Collapse Button */}
+          <div className="p-3 border-t border-gray-700">
+            <button
+              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              className="w-full flex items-center justify-center px-4 py-2 hover:bg-gray-800 rounded-lg transition-colors"
+            >
+              <svg className={`w-5 h-5 transition-transform ${isSidebarCollapsed ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* Chat Panel */}
+        <div className="flex-1 flex flex-col bg-gray-50 border-r border-gray-200">
           {/* Chat Messages */}
           <div className="flex-1 overflow-y-auto p-6 space-y-4">
             {messages.map((message) => (
