@@ -94,6 +94,8 @@ const ChatInterface: React.FC = () => {
   const [isAiTyping, setIsAiTyping] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
   const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
+  const [editingChatId, setEditingChatId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const activeChat = chatSessions.find(chat => chat.id === activeChatId);
@@ -267,6 +269,30 @@ const ChatInterface: React.FC = () => {
         setActiveChatId(remainingChats[0].id);
       }
     }
+  };
+
+  const startEditingChat = (chatId: string, currentTitle: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingChatId(chatId);
+    setEditingTitle(currentTitle);
+  };
+
+  const saveEditedTitle = () => {
+    if (!editingChatId || !editingTitle.trim()) return;
+    
+    setChatSessions(prev => prev.map(chat => 
+      chat.id === editingChatId 
+        ? { ...chat, title: editingTitle.trim() }
+        : chat
+    ));
+    
+    setEditingChatId(null);
+    setEditingTitle('');
+  };
+
+  const cancelEditing = () => {
+    setEditingChatId(null);
+    setEditingTitle('');
   };
 
   const handleSuggestionClick = (suggestion: string) => {
@@ -575,29 +601,76 @@ const ChatInterface: React.FC = () => {
                 {chatSessions.map((chat) => (
                   <div
                     key={chat.id}
-                    onClick={() => switchChat(chat.id)}
+                    onClick={() => editingChatId !== chat.id && switchChat(chat.id)}
                     className={`group relative px-3 py-3 rounded-lg cursor-pointer transition-colors ${
                       activeChatId === chat.id
                         ? 'bg-gray-700'
                         : 'hover:bg-gray-800'
                     }`}
                   >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{chat.title}</p>
-                        <p className="text-xs text-gray-400 truncate mt-1">{chat.lastMessage}</p>
-                      </div>
-                      {chatSessions.length > 1 && (
+                    {editingChatId === chat.id ? (
+                      <div className="flex items-center space-x-2">
+                        <input
+                          type="text"
+                          value={editingTitle}
+                          onChange={(e) => setEditingTitle(e.target.value)}
+                          onKeyPress={(e) => {
+                            if (e.key === 'Enter') saveEditedTitle();
+                            if (e.key === 'Escape') cancelEditing();
+                          }}
+                          className="flex-1 px-2 py-1 text-sm bg-gray-800 border border-gray-600 rounded focus:outline-none focus:border-primary-500"
+                          autoFocus
+                          onClick={(e) => e.stopPropagation()}
+                        />
                         <button
-                          onClick={(e) => deleteChat(chat.id, e)}
-                          className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={saveEditedTitle}
+                          className="p-1 text-green-400 hover:text-green-300"
+                          title="Save"
                         >
-                          <svg className="w-4 h-4 text-gray-400 hover:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
                         </button>
-                      )}
-                    </div>
+                        <button
+                          onClick={cancelEditing}
+                          className="p-1 text-red-400 hover:text-red-300"
+                          title="Cancel"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{chat.title}</p>
+                          <p className="text-xs text-gray-400 truncate mt-1">{chat.lastMessage}</p>
+                        </div>
+                        <div className="flex items-center space-x-1 ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={(e) => startEditingChat(chat.id, chat.title, e)}
+                            className="p-1"
+                            title="Rename chat"
+                          >
+                            <svg className="w-4 h-4 text-gray-400 hover:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                          </button>
+                          {chatSessions.length > 1 && (
+                            <button
+                              onClick={(e) => deleteChat(chat.id, e)}
+                              className="p-1"
+                              title="Delete chat"
+                            >
+                              <svg className="w-4 h-4 text-gray-400 hover:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
