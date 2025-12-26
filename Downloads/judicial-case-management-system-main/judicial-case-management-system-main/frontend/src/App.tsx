@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
 import ConsultationPage from './pages/ConsultationPage';
+import BookConsultationPage from './pages/BookConsultationPage';
 import LawyersPage from './pages/LawyersPage';
 import LawyerRegisterPage from './pages/LawyerRegisterPage';
 import PendingLawyersPage from './pages/admin/PendingLawyersPage';
