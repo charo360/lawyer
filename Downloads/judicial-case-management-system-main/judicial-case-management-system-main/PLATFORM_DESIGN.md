@@ -278,35 +278,73 @@ Minimal dashboard focused solely on consultation management
 
 ## User Interface Design
 
-### Chat Interface Layout
+### Split-Screen Interface Layout
+
+**Primary Design: Chat on Left, Context on Right**
+
+The interface uses a split-screen design where:
+- **Left Panel (50%)**: AI Chat - always visible, continuous conversation
+- **Right Panel (50%)**: Dynamic context - shows case documents, lawyer selection, or document viewer
+- **No Separate Dashboard**: Everything happens in one unified view
+- **Seamless Transitions**: Right panel changes based on user actions while chat remains active
 
 ```
-┌─────────────────────────────────────────────────┐
-│  LawAssist Kenya                    [Dashboard] │
-├─────────────────────────────────────────────────┤
-│                                                 │
-│  AI: Hi! I'm here to help with your legal      │
-│      matter. What brings you here today?       │
-│                                                 │
-│  You: I need help with a contract dispute      │
-│                                                 │
-│  AI: I understand. Can you tell me more about  │
-│      the contract? When was it signed?         │
-│                                                 │
-│  You: [Uploads contract.pdf]                   │
-│                                                 │
-│  AI: ✓ Analyzing contract.pdf...               │
-│      I see this is an employment contract      │
-│      signed on Jan 15, 2024. What specific     │
-│      issue are you facing?                     │
-│                                                 │
-│  [📎 Attached: contract.pdf]                   │
-│  [📄 AI Generated: Draft Response Letter]      │
-│                                                 │
-├─────────────────────────────────────────────────┤
-│  [📎] [🎤] Type your message...    [Consult 👨‍⚖️] │
-└─────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│  LawAssist Kenya                    [Profile] [Settings] [Logout]       │
+├──────────────────────────┬──────────────────────────────────────────────┤
+│                          │                                              │
+│   AI CHAT (Left 50%)     │   CONTEXT PANEL (Right 50%)                 │
+│                          │                                              │
+│  AI: Hi! I'm here to     │  📊 Case Building View                      │
+│  help with your legal    │  ┌────────────────────────────────────────┐ │
+│  matter. What brings     │  │ 📄 Documents (3)                       │ │
+│  you here today?         │  │ • Employment Contract.pdf              │ │
+│                          │  │ • Email Evidence.pdf                   │ │
+│  You: I need help with   │  │ • Draft Response (AI Generated)        │ │
+│  a contract dispute      │  │                                        │ │
+│                          │  │ 📝 Case Summary                        │ │
+│  AI: I understand.       │  │ Type: Employment Dispute               │ │
+│  Let me help you build   │  │ Status: Building Case                  │ │
+│  your case.              │  │ Progress: 65% ━━━━━━━━━━━━━━━━━━━━━━ │ │
+│                          │  │                                        │ │
+│  Suggestions:            │  │ 🎯 Next Steps                          │ │
+│  • Upload contract       │  │ ✓ Contract uploaded                    │ │
+│  • Connect with lawyer 👨‍⚖️│  │ ✓ Evidence collected                   │ │
+│                          │  │ ⏳ Draft response in progress          │ │
+│  [📎] [🎤] Type here...  │  └────────────────────────────────────────┘ │
+│                          │                                              │
+└──────────────────────────┴──────────────────────────────────────────────┘
 ```
+
+**When "Connect with Lawyer" is clicked, the right panel transitions to show available lawyers:**
+
+```
+┌──────────────────────────┬──────────────────────────────────────────────┐
+│   AI CHAT (Left 50%)     │   LAWYERS (Right 50%)                        │
+│                          │                                              │
+│  AI: Great! I see you're │  👨‍⚖️ Available Lawyers                        │
+│  looking for a lawyer.   │  ┌──────────────────────────────────────┐   │
+│  I can help you choose   │  │ 👨‍⚖️ John Kamau                        │   │
+│  the right one.          │  │ Employment Law Specialist             │   │
+│                          │  │ ⭐ 4.9 (127 reviews)                  │   │
+│  What's most important   │  │ 💰 KES 5,000/hour                     │   │
+│  to you?                 │  │ 📅 Available: Today 2PM, 4:30PM       │   │
+│  • Experience            │  │ [View Profile] [Book Now]             │   │
+│  • Availability          │  ├──────────────────────────────────────┤   │
+│  • Price                 │  │ 👩‍⚖️ Mary Wanjiku                      │   │
+│                          │  │ Contract & Employment Law             │   │
+│  You: I need someone     │  │ ⭐ 4.8 (94 reviews)                   │   │
+│  available today         │  │ 💰 KES 4,500/hour                     │   │
+│                          │  │ 📅 Available: Tomorrow 9AM, 2PM       │   │
+│  AI: Perfect! John Kamau │  │ [View Profile] [Book Now]             │   │
+│  is available at 2 PM    │  └──────────────────────────────────────┘   │
+│  today. He specializes   │                                              │
+│  in employment cases.    │                                              │
+│                          │                                              │
+└──────────────────────────┴──────────────────────────────────────────────┘
+```
+
+For detailed UI specifications, see `UI_DESIGN_SPLIT_SCREEN.md`.
 
 ### Consultation Button States
 
