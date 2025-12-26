@@ -34,8 +34,23 @@ interface ChatSession {
 
 type RightPanelView = 'case' | 'lawyers' | 'documents';
 
+interface BookingState {
+  isOpen: boolean;
+  lawyerId?: string;
+  lawyerName?: string;
+  step: 'select-chat' | 'select-availability' | 'select-service' | 'confirm';
+  selectedChatIds: string[];
+  selectedTimeSlot?: string;
+  selectedService?: string;
+}
+
 const ChatInterface: React.FC = () => {
   const { user, logout } = useAuth();
+  const [bookingState, setBookingState] = useState<BookingState>({
+    isOpen: false,
+    step: 'select-chat',
+    selectedChatIds: []
+  });
   const [chatSessions, setChatSessions] = useState<ChatSession[]>([
     {
       id: '1',
@@ -212,6 +227,63 @@ const ChatInterface: React.FC = () => {
       e.preventDefault();
       handleSendMessage();
     }
+  };
+
+  const openBookingModal = (lawyerId: string, lawyerName: string) => {
+    setBookingState({
+      isOpen: true,
+      lawyerId,
+      lawyerName,
+      step: 'select-chat',
+      selectedChatIds: []
+    });
+  };
+
+  const closeBookingModal = () => {
+    setBookingState({
+      isOpen: false,
+      step: 'select-chat',
+      selectedChatIds: []
+    });
+  };
+
+  const toggleChatSelection = (chatId: string) => {
+    setBookingState(prev => ({
+      ...prev,
+      selectedChatIds: prev.selectedChatIds.includes(chatId)
+        ? prev.selectedChatIds.filter(id => id !== chatId)
+        : [...prev.selectedChatIds, chatId]
+    }));
+  };
+
+  const nextBookingStep = () => {
+    const steps: BookingState['step'][] = ['select-chat', 'select-availability', 'select-service', 'confirm'];
+    const currentIndex = steps.indexOf(bookingState.step);
+    if (currentIndex < steps.length - 1) {
+      setBookingState(prev => ({ ...prev, step: steps[currentIndex + 1] }));
+    }
+  };
+
+  const previousBookingStep = () => {
+    const steps: BookingState['step'][] = ['select-chat', 'select-availability', 'select-service', 'confirm'];
+    const currentIndex = steps.indexOf(bookingState.step);
+    if (currentIndex > 0) {
+      setBookingState(prev => ({ ...prev, step: steps[currentIndex - 1] }));
+    }
+  };
+
+  const selectTimeSlot = (timeSlot: string) => {
+    setBookingState(prev => ({ ...prev, selectedTimeSlot: timeSlot }));
+  };
+
+  const selectService = (service: string) => {
+    setBookingState(prev => ({ ...prev, selectedService: service }));
+  };
+
+  const confirmBooking = () => {
+    // Here you would send the booking to the backend
+    alert(`Booking confirmed!\nLawyer: ${bookingState.lawyerName}\nChats shared: ${bookingState.selectedChatIds.length}\nTime: ${bookingState.selectedTimeSlot}\nService: ${bookingState.selectedService}`);
+    closeBookingModal();
   };
 
   return (
@@ -520,7 +592,10 @@ const ChatInterface: React.FC = () => {
                     <button className="flex-1 px-4 py-2 border border-primary-600 text-primary-600 rounded-lg hover:bg-primary-50 text-sm font-medium">
                       View Profile
                     </button>
-                    <button className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium">
+                    <button 
+                      onClick={() => openBookingModal('1', 'John Kamau')}
+                      className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium"
+                    >
                       Book Now
                     </button>
                   </div>
@@ -545,6 +620,272 @@ const ChatInterface: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Booking Modal */}
+      {bookingState.isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
+            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Book Consultation</h2>
+                <p className="text-sm text-gray-600 mt-1">with {bookingState.lawyerName}</p>
+              </div>
+              <button onClick={closeBookingModal} className="text-gray-400 hover:text-gray-600">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Step Indicator */}
+            <div className="px-6 py-4 border-b border-gray-200">
+              <div className="flex items-center justify-between">
+                <div className={`flex items-center ${bookingState.step === 'select-chat' ? 'text-primary-600' : 'text-gray-400'}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${bookingState.step === 'select-chat' ? 'bg-primary-600 text-white' : 'bg-gray-200'}`}>1</div>
+                  <span className="ml-2 text-sm font-medium">Select Chats</span>
+                </div>
+                <div className="flex-1 h-0.5 bg-gray-200 mx-4"></div>
+                <div className={`flex items-center ${bookingState.step === 'select-availability' ? 'text-primary-600' : 'text-gray-400'}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${bookingState.step === 'select-availability' ? 'bg-primary-600 text-white' : 'bg-gray-200'}`}>2</div>
+                  <span className="ml-2 text-sm font-medium">Availability</span>
+                </div>
+                <div className="flex-1 h-0.5 bg-gray-200 mx-4"></div>
+                <div className={`flex items-center ${bookingState.step === 'select-service' ? 'text-primary-600' : 'text-gray-400'}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${bookingState.step === 'select-service' ? 'bg-primary-600 text-white' : 'bg-gray-200'}`}>3</div>
+                  <span className="ml-2 text-sm font-medium">Service</span>
+                </div>
+                <div className="flex-1 h-0.5 bg-gray-200 mx-4"></div>
+                <div className={`flex items-center ${bookingState.step === 'confirm' ? 'text-primary-600' : 'text-gray-400'}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${bookingState.step === 'confirm' ? 'bg-primary-600 text-white' : 'bg-gray-200'}`}>4</div>
+                  <span className="ml-2 text-sm font-medium">Confirm</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Content */}
+            <div className="px-6 py-6">
+              {/* Step 1: Select Chat History */}
+              {bookingState.step === 'select-chat' && (
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">Select Chat History to Share</h3>
+                  <p className="text-sm text-gray-600 mb-4">Choose which case conversations you want to share with the lawyer. You can select multiple chats.</p>
+                  
+                  <div className="space-y-3 max-h-96 overflow-y-auto">
+                    {chatSessions.map((chat) => (
+                      <div
+                        key={chat.id}
+                        onClick={() => toggleChatSelection(chat.id)}
+                        className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${
+                          bookingState.selectedChatIds.includes(chat.id)
+                            ? 'border-primary-600 bg-primary-50'
+                            : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center space-x-2">
+                              <input
+                                type="checkbox"
+                                checked={bookingState.selectedChatIds.includes(chat.id)}
+                                onChange={() => {}}
+                                className="w-4 h-4 text-primary-600 rounded"
+                              />
+                              <h4 className="font-semibold text-gray-900">{chat.title}</h4>
+                            </div>
+                            <p className="text-sm text-gray-600 mt-2 ml-6">{chat.lastMessage}</p>
+                            <div className="flex items-center space-x-4 mt-3 ml-6 text-xs text-gray-500">
+                              <span>{chat.messages.length} messages</span>
+                              <span>•</span>
+                              <span>{chat.caseData.documents.length} documents</span>
+                              <span>•</span>
+                              <span>{chat.caseData.progress}% progress</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 2: Select Availability */}
+              {bookingState.step === 'select-availability' && (
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">Select Time Slot</h3>
+                  <p className="text-sm text-gray-600 mb-4">Choose when you'd like to meet with {bookingState.lawyerName}</p>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <h4 className="font-medium text-gray-900 mb-3">Today - December 26, 2025</h4>
+                      <div className="grid grid-cols-2 gap-3">
+                        {['2:00 PM', '4:30 PM', '6:00 PM'].map((time) => (
+                          <button
+                            key={time}
+                            onClick={() => selectTimeSlot(`Today, ${time}`)}
+                            className={`px-4 py-3 rounded-lg border-2 text-sm font-medium transition-all ${
+                              bookingState.selectedTimeSlot === `Today, ${time}`
+                                ? 'border-primary-600 bg-primary-50 text-primary-700'
+                                : 'border-gray-200 hover:border-gray-300'
+                            }`}
+                          >
+                            {time}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <h4 className="font-medium text-gray-900 mb-3">Tomorrow - December 27, 2025</h4>
+                      <div className="grid grid-cols-2 gap-3">
+                        {['9:00 AM', '11:00 AM', '2:00 PM', '4:00 PM'].map((time) => (
+                          <button
+                            key={time}
+                            onClick={() => selectTimeSlot(`Tomorrow, ${time}`)}
+                            className={`px-4 py-3 rounded-lg border-2 text-sm font-medium transition-all ${
+                              bookingState.selectedTimeSlot === `Tomorrow, ${time}`
+                                ? 'border-primary-600 bg-primary-50 text-primary-700'
+                                : 'border-gray-200 hover:border-gray-300'
+                            }`}
+                          >
+                            {time}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3: Select Service Type */}
+              {bookingState.step === 'select-service' && (
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">Select Service Type</h3>
+                  <p className="text-sm text-gray-600 mb-4">What type of consultation do you need?</p>
+                  
+                  <div className="space-y-3">
+                    {[
+                      { id: 'live-consultation', name: 'Live Consultation', description: 'Real-time video/audio consultation with the lawyer', icon: '📹' },
+                      { id: 'document-review', name: 'Document Review', description: 'Lawyer reviews your documents and provides feedback', icon: '📄' },
+                      { id: 'legal-opinion', name: 'Legal Opinion', description: 'Written legal opinion on your case', icon: '⚖️' },
+                      { id: 'contract-drafting', name: 'Contract Drafting', description: 'Draft or review legal contracts', icon: '📝' },
+                      { id: 'court-representation', name: 'Court Representation', description: 'Legal representation in court proceedings', icon: '🏛️' },
+                      { id: 'notary-stamp', name: 'Notary & Stamp', description: 'Document notarization and official stamping', icon: '✅' },
+                      { id: 'mediation', name: 'Mediation Services', description: 'Dispute resolution and mediation', icon: '🤝' },
+                      { id: 'other', name: 'Other Services', description: 'Custom legal services', icon: '💼' }
+                    ].map((service) => (
+                      <button
+                        key={service.id}
+                        onClick={() => selectService(service.name)}
+                        className={`w-full text-left px-4 py-4 rounded-lg border-2 transition-all ${
+                          bookingState.selectedService === service.name
+                            ? 'border-primary-600 bg-primary-50'
+                            : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <div className="flex items-start space-x-3">
+                          <span className="text-2xl">{service.icon}</span>
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-gray-900">{service.name}</h4>
+                            <p className="text-sm text-gray-600 mt-1">{service.description}</p>
+                          </div>
+                          {bookingState.selectedService === service.name && (
+                            <svg className="w-6 h-6 text-primary-600" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                            </svg>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4: Confirm Booking */}
+              {bookingState.step === 'confirm' && (
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">Confirm Your Booking</h3>
+                  <p className="text-sm text-gray-600 mb-6">Please review your booking details before confirming</p>
+                  
+                  <div className="space-y-4">
+                    <div className="bg-gray-50 rounded-lg p-4">
+                      <h4 className="font-semibold text-gray-900 mb-3">Booking Summary</h4>
+                      
+                      <div className="space-y-3">
+                        <div>
+                          <p className="text-xs text-gray-500 uppercase">Lawyer</p>
+                          <p className="text-sm font-medium text-gray-900">{bookingState.lawyerName}</p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-gray-500 uppercase">Service Type</p>
+                          <p className="text-sm font-medium text-gray-900">{bookingState.selectedService}</p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-gray-500 uppercase">Time Slot</p>
+                          <p className="text-sm font-medium text-gray-900">{bookingState.selectedTimeSlot}</p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-gray-500 uppercase">Chats to Share</p>
+                          <div className="mt-2 space-y-1">
+                            {bookingState.selectedChatIds.map(chatId => {
+                              const chat = chatSessions.find(c => c.id === chatId);
+                              return chat ? (
+                                <div key={chatId} className="text-sm text-gray-900 flex items-center space-x-2">
+                                  <svg className="w-4 h-4 text-primary-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                                  </svg>
+                                  <span>{chat.title}</span>
+                                </div>
+                              ) : null;
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                      <div className="flex items-start space-x-3">
+                        <svg className="w-5 h-5 text-yellow-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                        </svg>
+                        <div>
+                          <p className="text-sm font-medium text-yellow-900">Important</p>
+                          <p className="text-sm text-yellow-700 mt-1">The lawyer will have access to all messages and documents in the selected chats.</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 flex items-center justify-between">
+              <button
+                onClick={bookingState.step === 'select-chat' ? closeBookingModal : previousBookingStep}
+                className="px-4 py-2 text-gray-700 hover:text-gray-900 font-medium"
+              >
+                {bookingState.step === 'select-chat' ? 'Cancel' : 'Back'}
+              </button>
+              
+              <button
+                onClick={bookingState.step === 'confirm' ? confirmBooking : nextBookingStep}
+                disabled={
+                  (bookingState.step === 'select-chat' && bookingState.selectedChatIds.length === 0) ||
+                  (bookingState.step === 'select-availability' && !bookingState.selectedTimeSlot) ||
+                  (bookingState.step === 'select-service' && !bookingState.selectedService)
+                }
+                className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {bookingState.step === 'confirm' ? 'Confirm Booking' : 'Continue'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
