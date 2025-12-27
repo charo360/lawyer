@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from '../database/prisma.service';
+import { SupabaseDatabaseService } from '../database/supabase-database.service';
 import { EmailService } from '../common/services/email.service';
 import { EmailQueueService } from '../common/services/email-queue.service';
 import { AuditLogService } from '../common/filters/audit-log.service';
@@ -20,7 +20,7 @@ import { Logger } from 'winston';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { AuthenticatedUser, JwtPayload } from './strategies/jwt.strategy';
-import { UserRole, UserStatus } from '@prisma/client';
+import { UserRole, UserStatus } from '../common/enums';
 
 export interface LoginMetadata {
   ipAddress?: string;
@@ -72,7 +72,7 @@ export class AuthService {
   private readonly OTP_EXPIRES_IN_MINUTES = 5;
 
   constructor(
-    private readonly prismaService: PrismaService,
+    private readonly db: SupabaseDatabaseService,
     private readonly jwtService: JwtService,
     private readonly emailService: EmailService,
     private readonly emailQueueService: EmailQueueService,
@@ -90,7 +90,7 @@ export class AuthService {
   ): Promise<AuthenticatedUser | null> {
     try {
       // Find user by email
-      const user = await this.prismaService.user.findUnique({
+      const user = await this.db.user.findUnique({
         where: { email },
       });
 
@@ -130,7 +130,7 @@ export class AuthService {
       }
 
       // Reset failed login attempts on successful validation
-      await this.prismaService.user.update({
+      await this.db.user.update({
         where: { id: user.id },
         data: {
           failedLoginAttempts: 0,
@@ -248,7 +248,7 @@ export class AuthService {
       }
 
       // Verify user still exists and is active
-      const user = await this.prismaService.user.findUnique({
+      const user = await this.db.user.findUnique({
         where: { id: payload.sub },
       });
 
@@ -322,7 +322,7 @@ export class AuthService {
   ): Promise<void> {
     try {
       // Check if user already exists
-      const existingUser = await this.prismaService.user.findUnique({
+      const existingUser = await this.db.user.findUnique({
         where: { email: userData.email },
       });
 
@@ -334,9 +334,8 @@ export class AuthService {
       const invitationToken = crypto.randomBytes(32).toString('hex');
 
       // Get inviter details
-      const inviter = await this.prismaService.user.findUnique({
+      const inviter = await this.db.user.findUnique({
         where: { id: inviterUserId },
-        select: { fullName: true, email: true },
       });
 
       if (!inviter) {
@@ -344,7 +343,7 @@ export class AuthService {
       }
 
       // Create user with pending status
-      const newUser = await this.prismaService.user.create({
+      const newUser = await this.db.user.create({
         data: {
           email: userData.email,
           firstName: userData.firstName,
@@ -374,7 +373,7 @@ export class AuthService {
         );
       } catch (emailError) {
         // Rollback user creation if email queueing fails
-        await this.prismaService.user.delete({ where: { id: newUser.id } });
+        await this.db.user.delete({ where: { id: newUser.id } });
         this.logger.error('Failed to queue invitation email', {
           userId: newUser.id,
           email: userData.email,
@@ -416,7 +415,7 @@ export class AuthService {
   async acceptInvitation(acceptData: AcceptInvitationData): Promise<void> {
     try {
       // Find user by invitation token
-      const user = await this.prismaService.user.findUnique({
+      const user = await this.db.user.findUnique({
         where: { invitationToken: acceptData.token },
       });
 
@@ -430,7 +429,7 @@ export class AuthService {
 
       // Check if mobile number is already taken (if provided)
       if (acceptData.mobile) {
-        const existingMobileUser = await this.prismaService.user.findUnique({
+        const existingMobileUser = await this.db.user.findUnique({
           where: { mobile: acceptData.mobile },
         });
 
@@ -448,7 +447,7 @@ export class AuthService {
       );
 
       // Update user
-      await this.prismaService.user.update({
+      await this.db.user.update({
         where: { id: user.id },
         data: {
           password: hashedPassword,
@@ -488,7 +487,7 @@ export class AuthService {
   ): Promise<TokenPair & { user: AuthenticatedUser }> {
     try {
       // Check if user already exists
-      const existingUser = await this.prismaService.user.findUnique({
+      const existingUser = await this.db.user.findUnique({
         where: { email: registerData.email },
       });
 
@@ -503,8 +502,9 @@ export class AuthService {
       );
 
       // Create user with ACTIVE status and JUDGE role
-      const newUser = await this.prismaService.user.create({
+      const newUser = await this.db.user.create({
         data: {
+          id: crypto.randomUUID(),
           email: registerData.email,
           firstName: registerData.firstName,
           lastName: registerData.lastName,
@@ -513,6 +513,7 @@ export class AuthService {
           role: UserRole.JUDGE,
           status: UserStatus.ACTIVE,
           passwordChangedAt: new Date(),
+          updatedAt: new Date(),
         },
       });
 
@@ -570,7 +571,7 @@ export class AuthService {
     metadata?: LoginMetadata,
   ): Promise<void> {
     try {
-      const user = await this.prismaService.user.findUnique({
+      const user = await this.db.user.findUnique({
         where: { email },
       });
 
@@ -654,7 +655,7 @@ export class AuthService {
       );
 
       // Update user password and reset failed login attempts
-      await this.prismaService.user.update({
+      await this.db.user.update({
         where: { id: userId },
         data: {
           password: hashedPassword,
@@ -747,15 +748,14 @@ export class AuthService {
     reason: string,
     metadata?: LoginMetadata,
   ): Promise<void> {
-    const user = await this.prismaService.user.findUnique({
+    const user = await this.db.user.findUnique({
       where: { id: userId },
-      select: { failedLoginAttempts: true },
     });
 
     const newFailedAttempts = (user?.failedLoginAttempts || 0) + 1;
     const shouldLockAccount = newFailedAttempts >= 5;
 
-    await this.prismaService.user.update({
+    await this.db.user.update({
       where: { id: userId },
       data: {
         failedLoginAttempts: newFailedAttempts,
@@ -785,15 +785,24 @@ export class AuthService {
     reason: string,
     metadata?: LoginMetadata,
   ): Promise<void> {
-    await this.prismaService.loginAttempt.create({
-      data: {
+    try {
+      await this.db.loginAttempt.create({
+        data: {
+          id: crypto.randomUUID(),
+          email,
+          successful: false,
+          failureReason: reason,
+          ipAddress: metadata?.ipAddress || 'unknown',
+          userAgent: metadata?.userAgent,
+        },
+      });
+    } catch (error) {
+      this.logger.warn('Failed to record failed login attempt', {
         email,
-        successful: false,
-        failureReason: reason,
-        ipAddress: metadata?.ipAddress || 'unknown',
-        userAgent: metadata?.userAgent,
-      },
-    });
+        reason,
+        error: error?.message,
+      });
+    }
   }
 
   private async recordSuccessfulLoginAttempt(
@@ -801,15 +810,24 @@ export class AuthService {
     email: string,
     metadata?: LoginMetadata,
   ): Promise<void> {
-    await this.prismaService.loginAttempt.create({
-      data: {
-        email,
-        successful: true,
-        ipAddress: metadata?.ipAddress || 'unknown',
-        userAgent: metadata?.userAgent,
+    try {
+      await this.db.loginAttempt.create({
+        data: {
+          id: crypto.randomUUID(),
+          email,
+          successful: true,
+          ipAddress: metadata?.ipAddress || 'unknown',
+          userAgent: metadata?.userAgent,
+          userId,
+        },
+      });
+    } catch (error) {
+      this.logger.warn('Failed to record successful login attempt', {
         userId,
-      },
-    });
+        email,
+        error: error?.message,
+      });
+    }
   }
 
   /**
@@ -823,7 +841,7 @@ export class AuthService {
   ): Promise<{ sessionToken: string; expiresIn: number }> {
     try {
       // Find user by email
-      const user = await this.prismaService.user.findUnique({
+      const user = await this.db.user.findUnique({
         where: { email },
       });
 
@@ -956,7 +974,7 @@ export class AuthService {
       }
 
       // Fetch user details
-      const user = await this.prismaService.user.findUnique({
+      const user = await this.db.user.findUnique({
         where: { id: userId },
       });
 
@@ -972,7 +990,7 @@ export class AuthService {
       }
 
       // Update user login details and reset failed attempts
-      await this.prismaService.user.update({
+      await this.db.user.update({
         where: { id: userId },
         data: {
           failedLoginAttempts: 0,
@@ -1066,7 +1084,7 @@ export class AuthService {
       }
 
       // Fetch user details for email
-      const user = await this.prismaService.user.findUnique({
+      const user = await this.db.user.findUnique({
         where: { id: userId },
       });
 

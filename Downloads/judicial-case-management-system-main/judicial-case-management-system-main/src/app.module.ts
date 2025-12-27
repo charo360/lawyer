@@ -28,7 +28,7 @@ import { MeetingTranscriptionModule } from './meeting-transcription/meeting-tran
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '.env',
+      envFilePath: ['.env.development', '.env'],
     }),
     ThrottlerModule.forRoot([
       {

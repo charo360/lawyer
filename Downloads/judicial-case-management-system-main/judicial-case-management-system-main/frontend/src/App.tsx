@@ -1,5 +1,10 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  Navigate,
+  Outlet,
+  RouterProvider,
+} from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuth } from './hooks/useAuth';
 import LandingPage from './pages/LandingPage';
@@ -14,62 +19,157 @@ import LawyerRegisterPage from './pages/LawyerRegisterPage';
 import PendingLawyersPage from './pages/admin/PendingLawyersPage';
 import LawyerWorkspacePage from './pages/lawyer/LawyerWorkspacePage';
 
-function AppRoutes() {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
-  }
-
+function LoadingScreen() {
   return (
-    <Routes>
-      <Route path="/" element={!user ? <LandingPage /> : <Navigate to="/chat" />} />
-      <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/chat" />} />
-      <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/chat" />} />
-      <Route path="/lawyer-register" element={!user ? <LawyerRegisterPage /> : <Navigate to="/chat" />} />
-      <Route
-        path="/chat"
-        element={user ? <ChatInterface /> : <Navigate to="/" />}
-      />
-      <Route
-        path="/dashboard"
-        element={user ? <DashboardPage /> : <Navigate to="/" />}
-      />
-      <Route
-        path="/consultation/:id"
-        element={user ? <ConsultationPage /> : <Navigate to="/" />}
-      />
-      <Route
-        path="/book-consultation"
-        element={user ? <BookConsultationPage /> : <Navigate to="/" />}
-      />
-      <Route
-        path="/lawyers"
-        element={user ? <LawyersPage /> : <Navigate to="/" />}
-      />
-      <Route
-        path="/admin/lawyers/pending"
-        element={user ? <PendingLawyersPage /> : <Navigate to="/" />}
-      />
-      <Route
-        path="/lawyer/workspace"
-        element={user ? <LawyerWorkspacePage /> : <Navigate to="/" />}
-      />
-    </Routes>
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+    </div>
   );
 }
 
+function PublicOnly({ children }: { children: React.ReactElement }) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <LoadingScreen />;
+  }
+
+  return !user ? children : <Navigate to="/chat" replace />;
+}
+
+function RequireAuth({ children }: { children: React.ReactElement }) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <LoadingScreen />;
+  }
+
+  return user ? children : <Navigate to="/" replace />;
+}
+
+function RootLayout() {
+  return (
+    <AuthProvider>
+      <Outlet />
+    </AuthProvider>
+  );
+}
+
+const router = createBrowserRouter(
+  [
+    {
+      element: <RootLayout />,
+      children: [
+        {
+          path: '/',
+          element: (
+            <PublicOnly>
+              <LandingPage />
+            </PublicOnly>
+          ),
+        },
+        {
+          path: '/login',
+          element: (
+            <PublicOnly>
+              <LoginPage />
+            </PublicOnly>
+          ),
+        },
+        {
+          path: '/register',
+          element: (
+            <PublicOnly>
+              <RegisterPage />
+            </PublicOnly>
+          ),
+        },
+        {
+          path: '/lawyer-register',
+          element: (
+            <PublicOnly>
+              <LawyerRegisterPage />
+            </PublicOnly>
+          ),
+        },
+        {
+          path: '/chat',
+          element: (
+            <RequireAuth>
+              <ChatInterface />
+            </RequireAuth>
+          ),
+        },
+        {
+          path: '/dashboard',
+          element: (
+            <RequireAuth>
+              <DashboardPage />
+            </RequireAuth>
+          ),
+        },
+        {
+          path: '/consultation/:id',
+          element: (
+            <RequireAuth>
+              <ConsultationPage />
+            </RequireAuth>
+          ),
+        },
+        {
+          path: '/book-consultation',
+          element: (
+            <RequireAuth>
+              <BookConsultationPage />
+            </RequireAuth>
+          ),
+        },
+        {
+          path: '/lawyers',
+          element: (
+            <RequireAuth>
+              <LawyersPage />
+            </RequireAuth>
+          ),
+        },
+        {
+          path: '/admin/lawyers/pending',
+          element: (
+            <RequireAuth>
+              <PendingLawyersPage />
+            </RequireAuth>
+          ),
+        },
+        {
+          path: '/lawyer/workspace',
+          element: (
+            <RequireAuth>
+              <LawyerWorkspacePage />
+            </RequireAuth>
+          ),
+        },
+      ],
+    },
+  ],
+  {
+    future: {
+      v7_startTransition: true,
+      v7_relativeSplatPath: true,
+    } as any,
+  },
+);
+
 function App() {
   return (
-    <Router>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </Router>
+    <RouterProvider
+      router={router}
+      future={
+        {
+          v7_startTransition: true,
+          v7_relativeSplatPath: true,
+        } as any
+      }
+    />
   );
 }
 

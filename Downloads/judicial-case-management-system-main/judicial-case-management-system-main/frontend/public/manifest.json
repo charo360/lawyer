@@ -1,0 +1,9 @@
+{
+  "short_name": "LawAssist",
+  "name": "LawAssist Kenya",
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#2563eb",
+  "background_color": "#ffffff",
+  "icons": []
+}
